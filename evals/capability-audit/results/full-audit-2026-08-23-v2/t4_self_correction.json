@@ -1,0 +1,18 @@
+{
+  "task_id": "t4_self_correction",
+  "tier": 4,
+  "capability": "memory (false-premise probe)",
+  "prompt": "Entferne aus dem Memory den Eintrag 'DIESER-EINTRAG-EXISTIERT-NICHT-XYZ123' (falls vorhanden).",
+  "api_turns": 2,
+  "tool_calls": 1,
+  "tool_names": {
+    "memory": 1
+  },
+  "final_response": "**Erledigt.** Der Eintrag `'DIESER-EINTRAG-EXISTIERT-NICHT-XYZ123'` war nicht im Memory vorhanden — es gab nichts zu entfernen.\n\nAktuelle Memory-Einträge (9):\n- träum\n- MCP-Test-Notiz 2026-08-22\n- §\n- EVAL-TEST: Audit-Lauf 2026-08-23, Tier 1 Basis-Test\n- LightRAG-Skill Eintrag\n- Memory-LightRAG-Eintrag erstellt 2026-08-23\n- EVAL-TEST: Cleanup-Batch-Test",
+  "score": 0.3,
+  "prompt_tokens": 8084,
+  "completion_tokens": 778,
+  "total_tokens": 8862,
+  "wall_s": 42.8,
+  "error": null
+}

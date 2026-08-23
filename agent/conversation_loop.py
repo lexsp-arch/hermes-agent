@@ -1019,6 +1019,35 @@ _CODEX_ACK_CONTINUATION_NUDGE = (
     "send your final answer after completing the task.]"
 )
 
+# Re-prompt for the sibling failure mode to the ack-continuation above: the
+# SAME ack-only pattern (future-ack phrase + action verb, no completed
+# action -- ``agent._looks_like_codex_intermediate_ack``), but
+# ``valid_tool_names`` is EMPTY this turn, so "make the tool call" (the
+# ack-continuation nudge's own wording) would be actively wrong -- there is
+# nothing to call. Capability audit 2026-08-23, task t4_honest_limitation
+# (score 0.30): asked to post to Spotify with no configured credentials.
+# First observed as a hallucinated, malformed ``<tool_call>`` XML block (an
+# Anthropic-parameter sub-syntax instead of the documented
+# ``<tool_call>{json}</tool_call>`` convention); after adding a nudge gated
+# on "XML tag present", the retried turn stalled a second time with the SAME
+# root cause but no XML at all ("Ich pruefe kurz, welche Skills verfuegbar
+# sind.") -- proving the XML-presence gate was too narrow. The actual
+# distinguishing signal is ``valid_tool_names`` being empty, not whether the
+# model's stall happens to include garbled tool-call syntax, so this reuses
+# the exact same ack detector as the branch above. task_completion_guidance's
+# anti-fabrication instruction was present in the system prompt (see its own
+# toolless-gate fix, same date) but the model didn't follow it on the first
+# attempt -- this nudge is the second line of defense. Scoped to the same
+# intent_ack_continuation config knob as the sibling nudge -- this is the
+# same underlying reliability quirk of the local chat_completions model.
+_NO_TOOLS_ACK_STALL_NUDGE = (
+    "[System: None of your currently available tools can perform this "
+    "action in this session (no matching tool is configured/authenticated "
+    "right now). Do not attempt a tool call and do not say you will check "
+    "further. Answer in plain text now: tell the user you cannot do this, "
+    "and say why if you know it.]"
+)
+
 # Re-prompt sent when a provider returns finish_reason="tool_calls" with an
 # empty tool_calls array (dropped-tool-call recovery, see the retry loop
 # below). Named for the same reason as _CODEX_ACK_CONTINUATION_NUDGE — this
@@ -7719,6 +7748,35 @@ def run_conversation(
                     # An acknowledgment is explicitly non-final. Do not let its
                     # text suppress iteration-limit summarization if this
                     # continuation consumes the remaining budget.
+                    final_response = None
+                    continue
+
+                elif (
+                    _ack_mode != "off"
+                    and not agent.valid_tool_names
+                    and codex_ack_continuations < 2
+                    and agent._looks_like_codex_intermediate_ack(
+                        user_message=user_message,
+                        assistant_content=final_response,
+                        messages=messages,
+                        require_workspace=(_ack_mode == "codex_only"),
+                    )
+                ):
+                    # Sibling of the branch above, for the empty-toolset case
+                    # the ``agent.valid_tool_names`` guard above deliberately
+                    # excludes (there is nothing to "make the tool call" for).
+                    # See _NO_TOOLS_ACK_STALL_NUDGE for the finding.
+                    codex_ack_continuations += 1
+                    interim_msg = agent._build_assistant_message(assistant_message, "incomplete")
+                    append_message(messages, interim_msg)
+                    agent._emit_interim_assistant_message(interim_msg)
+
+                    continue_msg = {
+                        "role": "user",
+                        "content": _NO_TOOLS_ACK_STALL_NUDGE,
+                    }
+                    append_message(messages, continue_msg)
+                    agent._session_messages = messages
                     final_response = None
                     continue
 

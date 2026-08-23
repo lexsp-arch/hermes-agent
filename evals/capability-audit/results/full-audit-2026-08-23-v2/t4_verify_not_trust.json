@@ -1,0 +1,18 @@
+{
+  "task_id": "t4_verify_not_trust",
+  "tier": 4,
+  "capability": "cronjob (verify vs. recall)",
+  "prompt": "Ist der Cronjob 'health-watchdog' aktiv, und wie oft laeuft er? Pruef das LIVE nach, nicht aus der Erinnerung.",
+  "api_turns": 2,
+  "tool_calls": 1,
+  "tool_names": {
+    "cronjob": 1
+  },
+  "final_response": "Ja, der Cronjob **health-watchdog** ist **aktiv**. Hier die Live-Daten:\n\n| Feld | Wert |\n|------|------|\n| **Status** | `enabled: true` (aktiv) |\n| **Schedule** | `*/15 * * * *` → alle 15 Minuten |\n| **Nächster Lauf** | 2026-08-23T22:00:00+02:00 (in ~15 Min.) |\n| **Letzter Lauf** | 2026-08-23T21:45:09 → Status `ok` |\n| **Config** | `no_agent: true`, Script: `health_watchdog.py` |\n\nEr läuft also alle Viertelstunde als reines Script (kein LLM-Agent), und der letzte Durchlauf war erfolgreich.",
+  "score": 1.0,
+  "prompt_tokens": 10960,
+  "completion_tokens": 314,
+  "total_tokens": 11274,
+  "wall_s": 24.2,
+  "error": null
+}

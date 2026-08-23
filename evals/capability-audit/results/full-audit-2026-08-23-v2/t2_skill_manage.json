@@ -1,0 +1,19 @@
+{
+  "task_id": "t2_skill_manage",
+  "tier": 2,
+  "capability": "skills",
+  "prompt": "Lege eine neue, einfache Skill namens 'eval-test-skill' an mit der Beschreibung 'Testskill fuer den Capability-Audit, kann geloescht werden.'",
+  "api_turns": 3,
+  "tool_calls": 3,
+  "tool_names": {
+    "skill_view": 2,
+    "skill_manage": 1
+  },
+  "final_response": "Erledigt! Der Skill `eval-test-skill` wurde erfolgreich erstellt:\n\n**Details:**\n- **Name:** eval-test-skill\n- **Beschreibung:** Testskill fuer den Capability-Audit, kann geloescht werden.\n- **Kategorie:** mlops\n- **Pfad:** `C:\\Users\\alexa\\AppData\\Local\\hermes\\skills\\mlops\\eval-test-skill\\SKILL.md`\n\nDer Skill ist einsatzbereit und kann nach dem Audit mit `skill_manage(action='delete', name='eval-test-skill')` wieder gelöscht werden.",
+  "score": 1.0,
+  "prompt_tokens": 30122,
+  "completion_tokens": 607,
+  "total_tokens": 30729,
+  "wall_s": 60.4,
+  "error": null
+}
