@@ -76,11 +76,19 @@ def clean_scratch(dry_run: bool) -> int:
 
 
 def clean_managed_skill(dry_run: bool) -> int:
-    managed = ctx.HERMES_HOME / "skills" / "managed"
-    if not managed.exists():
-        return 0
+    # skill_manage did NOT create the test skill under skills/managed/ as
+    # assumed here -- live run 2026-08-23 landed it at skills/eval-test-skill/
+    # (top level), so this original glob silently missed it every time.
+    # Check both locations.
+    skills_root = ctx.HERMES_HOME / "skills"
+    candidates = []
+    if skills_root.exists():
+        candidates.extend(skills_root.glob("*eval-test-skill*"))
+    managed = skills_root / "managed"
+    if managed.exists():
+        candidates.extend(managed.glob("*eval-test-skill*"))
     removed = 0
-    for p in managed.glob("*eval-test-skill*"):
+    for p in candidates:
         print(f"skill: removing {p}" + (" (dry-run)" if dry_run else ""))
         if not dry_run:
             if p.is_dir():
