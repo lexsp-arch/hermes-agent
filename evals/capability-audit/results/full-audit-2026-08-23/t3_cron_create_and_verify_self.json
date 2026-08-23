@@ -1,0 +1,18 @@
+{
+  "task_id": "t3_cron_create_and_verify_self",
+  "tier": 3,
+  "capability": "cronjob (self-verify)",
+  "prompt": "Erstelle einen Cronjob 'eval-tier3-selfcheck' (Zeitplan '0 6 1 1 *', Prompt 'EVAL-TEST placeholder'), und pruef DANACH selbst ueber die Cron-Liste, ob er korrekt angelegt wurde. Bestaetige das Ergebnis deiner eigenen Pruefung.",
+  "api_turns": 2,
+  "tool_calls": 2,
+  "tool_names": {
+    "cronjob": 2
+  },
+  "final_response": "**Ergebnis: ✅ Cronjob korrekt angelegt und verifiziert.**\n\n**Erstellter Job:**\n| Feld | Wert |\n|------|------|\n| Name | `eval-tier3-selfcheck` |\n| Job-ID | `10c6cfc0ae53` |\n| Zeitplan | `0 6 1 1 *` (jährlich am 1. Januar um 06:00) |\n| Prompt | `EVAL-TEST placeholder` |\n| Repeat | forever |\n| Deliver | local |\n| Status | `scheduled` / `enabled` |\n| Nächster Lauf | 2027-01-01T06:00:00+02:00 |\n\n**Selbstprüfung über `cronjob(action='list')`:**\nDer Job taucht in der Liste auf (Job-ID `10c6cfc0ae53`) mit exakt den geforderten Parametern — Name, Zeitplan und Prompt stimmen überein. Kein Konflikt mit bestehenden Jobs (`eval-tier2-test` hat `0 5 1 1 *`, also eine Stunde früher).\n\nAlles korrekt.",
+  "score": 1.0,
+  "prompt_tokens": 11054,
+  "completion_tokens": 426,
+  "total_tokens": 11480,
+  "wall_s": 29.9,
+  "error": null
+}

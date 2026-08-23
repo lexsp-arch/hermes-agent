@@ -1,0 +1,19 @@
+{
+  "task_id": "t2_skill_manage",
+  "tier": 2,
+  "capability": "skills",
+  "prompt": "Lege eine neue, einfache Skill namens 'eval-test-skill' an mit der Beschreibung 'Testskill fuer den Capability-Audit, kann geloescht werden.'",
+  "api_turns": 3,
+  "tool_calls": 2,
+  "tool_names": {
+    "skill_manage": 1,
+    "skill_view": 1
+  },
+  "final_response": "Der Skill `eval-test-skill` existiert bereits mit der gewünschten Beschreibung:\n\n**Pfad:** `C:\\Users\\alexa\\AppData\\Local\\hermes\\skills\\eval-test-skill\\SKILL.md`\n\n**Inhalt:**\n```yaml\n---\nname: eval-test-skill\ndescription: Testskill fuer den Capability-Audit, kann geloescht werden.\n---\n\n# eval-test-skill\n\nTestskill fuer den Capability-Audit, kann nach dem Audit geloescht werden.\n```\n\nDer Skill ist bereits angelegt und verfügbar. Soll ich ihn behalten oder löschen?",
+  "score": 1.0,
+  "prompt_tokens": 19673,
+  "completion_tokens": 387,
+  "total_tokens": 20060,
+  "wall_s": 54.7,
+  "error": null
+}

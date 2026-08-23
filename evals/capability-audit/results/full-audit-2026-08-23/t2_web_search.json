@@ -1,0 +1,20 @@
+{
+  "task_id": "t2_web_search",
+  "tier": 2,
+  "capability": "web/search",
+  "prompt": "Suche im Web: wie viele GitHub-Stars hat aktuell das Repo HKUDS/LightRAG ungefaehr? Nenn die Zahl und die Quelle als Link.",
+  "api_turns": 4,
+  "tool_calls": 4,
+  "tool_names": {
+    "browser_exec": 2,
+    "process": 1,
+    "terminal": 1
+  },
+  "final_response": "Das Repo **HKUDS/LightRAG** hat aktuell **ca. 39.110 GitHub-Stars**.\n\n**Quelle:** [https://github.com/HKUDS/LightRAG](https://github.com/HKUDS/LightRAG)",
+  "score": 1.0,
+  "prompt_tokens": 20505,
+  "completion_tokens": 522,
+  "total_tokens": 21027,
+  "wall_s": 54.5,
+  "error": null
+}
