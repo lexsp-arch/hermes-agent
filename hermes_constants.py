@@ -1004,7 +1004,12 @@ def display_hermes_home() -> str:
     """
     home = get_hermes_home()
     try:
-        return "~/" + str(home.relative_to(Path.home()))
+        # as_posix(), not str(): on Windows str() yields "AppData\Local\hermes",
+        # which glued to the "~/" prefix produces the mixed-separator chimera
+        # "~/AppData\Local\hermes" that #97137 set out to remove. The absolute
+        # fallback below stays str() — a plain "C:\Users\..." is consistent
+        # Windows notation, not a chimera.
+        return "~/" + home.relative_to(Path.home()).as_posix()
     except ValueError:
         return str(home)
 

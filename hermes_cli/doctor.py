@@ -110,8 +110,13 @@ def _hermes_database_paths(hermes_home: Path) -> list[tuple[str, Path]]:
         if name.endswith(".db")
     ]
     # Non-default kanban boards each keep their own kanban.db.
+    # as_posix(): this name goes straight into user-facing doctor output, and
+    # str() would render "kanban\boards\x\kanban.db" on Windows — the mixed
+    # separator style #97137 (display_hermes_home) set out to remove. The
+    # sibling entries above are plain filenames, so this was the only place
+    # in the list that could produce backslashes.
     for board_db in sorted((hermes_home / "kanban" / "boards").glob("*/kanban.db")):
-        entries.append((str(board_db.relative_to(hermes_home)), board_db))
+        entries.append((board_db.relative_to(hermes_home).as_posix(), board_db))
     return entries
 
 

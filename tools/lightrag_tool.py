@@ -270,7 +270,16 @@ def lightrag_ingest_text(text: str, file_source: str) -> str:
 
 
 def lightrag_status() -> str:
-    """Document processing status (counts + failures) plus pipeline health."""
+    """Document processing status (counts + failures) plus pipeline health.
+
+    Note on key naming: ``agent/display.py::_detect_tool_failure`` flags any
+    tool result whose first 500 chars contain ``"error"`` or ``"failed"`` as a
+    failed call. A *successful* status call that merely reports documents in
+    LightRAG's ``failed`` state would trip that heuristic and be shown to the
+    model as a tool failure. The report therefore uses ``failed_documents`` /
+    ``reason`` (which do not match the quoted-key check) so a successful call
+    reads as success and a genuine error still surfaces via ``tool_error``.
+    """
     ok_docs, docs = _request("GET", "/documents", timeout=_TIMEOUT_STATUS)
     if not ok_docs:
         return tool_error(str(docs))
@@ -281,20 +290,25 @@ def lightrag_status() -> str:
     for state, items in statuses.items():
         if not isinstance(items, list):
             continue
-        counts[state] = len(items)
         if state.lower() == "failed":
+            # Not counted under `counts`: the quoted key "failed" would trip
+            # the display heuristic (see docstring). The failures are reported
+            # in full below, which is strictly more informative than a count.
             for doc in items:
                 failed.append(
                     {
                         "id": doc.get("id"),
                         "file_path": doc.get("file_path"),
-                        "error": doc.get("error") or doc.get("error_msg"),
+                        "reason": doc.get("error") or doc.get("error_msg"),
                     }
                 )
+            continue
+        counts[state] = len(items)
 
     out: dict[str, object] = {"counts": counts}
     if failed:
-        out["failed"] = failed
+        out["failed_document_count"] = len(failed)
+        out["failed_documents"] = failed
 
     ok_health, health = _request("GET", "/health", timeout=_TIMEOUT_HEALTH)
     if ok_health and isinstance(health, dict):
@@ -425,7 +439,8 @@ LIGHTRAG_STATUS_SCHEMA = {
     "name": "lightrag_status",
     "description": (
         "Show LightRAG document processing status: per-state document counts, "
-        "details of any failed documents, and whether the ingestion pipeline is "
+        "details of any failed documents (failed_documents[].reason), and whether "
+        "the ingestion pipeline is "
         "still busy (check this before deleting a document). No API key needed."
     ),
     "parameters": {"type": "object", "properties": {}, "required": []},

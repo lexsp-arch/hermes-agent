@@ -164,10 +164,40 @@ class TestStatus:
 
         monkeypatch.setattr(lr, "_request", fake_request)
         out = json.loads(lr.lightrag_status())
-        assert out["counts"] == {"processed": 2, "failed": 1}
-        assert out["failed"][0] == {"id": "c", "file_path": "x.md", "error": "boom"}
+        assert out["counts"] == {"processed": 2}
+        assert out["failed_document_count"] == 1
+        assert out["failed_documents"][0] == {
+            "id": "c", "file_path": "x.md", "reason": "boom",
+        }
         assert out["pipeline_busy"] is True
         assert out["pipeline_status"] == "extracting"
+
+    def test_successful_status_is_not_flagged_as_a_tool_failure(self, monkeypatch):
+        """A status call that merely *reports* failed docs must read as success.
+
+        agent/display.py::_detect_tool_failure flags any result whose first
+        500 chars contain the quoted keys "error" or "failed". Pinning the
+        real invariant (not just the key name) so a future rename can't
+        silently reintroduce "successful call shown to the model as failed".
+        """
+        from agent.display import _detect_tool_failure
+
+        def fake_request(method, path, *a, **k):
+            if path == "/documents":
+                return True, {
+                    "statuses": {
+                        "processed": [{"id": "a"}],
+                        "failed": [
+                            {"id": "c", "file_path": "x.md", "error": "boom"}
+                        ],
+                    }
+                }
+            return True, {"pipeline_busy": False}
+
+        monkeypatch.setattr(lr, "_request", fake_request)
+        result = lr.lightrag_status()
+        is_failure, _ = _detect_tool_failure("lightrag_status", result)
+        assert is_failure is False, result[:200]
 
     def test_health_failure_is_non_fatal(self, monkeypatch):
         def fake_request(method, path, *a, **k):

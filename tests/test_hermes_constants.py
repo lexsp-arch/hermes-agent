@@ -1099,3 +1099,42 @@ class TestHealAttemptFlagSemantics:
         # The flag is set, so the once-per-process budget is spent.
         assert heal_hermes_managed_node() is False
         assert calls["n"] == 1
+
+
+class TestDisplayHermesHomeSeparators:
+    """display_hermes_home() must never emit a mixed-separator path.
+
+    It prefixes a literal "~/" and, before #97137, appended str(relative_path)
+    — which on Windows yields "AppData\Local\hermes", producing the
+    "~/AppData\Local\hermes" chimera that showed up in every `hermes doctor`
+    line and in tool schemas.
+    """
+
+    def test_home_relative_path_has_no_backslashes(self, monkeypatch, tmp_path):
+        fake_home = tmp_path / "userprofile"
+        (fake_home / "AppData" / "Local" / "hermes").mkdir(parents=True)
+        monkeypatch.setattr(
+            hermes_constants.Path, "home", staticmethod(lambda: fake_home)
+        )
+        monkeypatch.setattr(
+            hermes_constants,
+            "get_hermes_home",
+            lambda: fake_home / "AppData" / "Local" / "hermes",
+        )
+
+        shown = hermes_constants.display_hermes_home()
+
+        assert shown == "~/AppData/Local/hermes"
+        assert "\\" not in shown
+
+    def test_path_outside_home_is_returned_unchanged(self, monkeypatch, tmp_path):
+        r"""A path that isn't under the user's home keeps native notation —
+        an absolute "C:\opt\hermes" is consistent, not a chimera."""
+        outside = tmp_path / "opt" / "hermes-custom"
+        outside.mkdir(parents=True)
+        monkeypatch.setattr(
+            hermes_constants.Path, "home", staticmethod(lambda: tmp_path / "elsewhere")
+        )
+        monkeypatch.setattr(hermes_constants, "get_hermes_home", lambda: outside)
+
+        assert hermes_constants.display_hermes_home() == str(outside)
