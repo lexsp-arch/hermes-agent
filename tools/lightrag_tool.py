@@ -22,8 +22,9 @@ there is no ``.env`` read left on the query/ingest/status/delete path that
 could raise the prompt.
 
 Key resolution order (both server-side, key never enters the model context):
-1. ``LIGHTRAG_API_KEY`` from the Hermes environment / ``~/.hermes/.env``
-   (scope-aware ``get_secret`` -- parity with ``FIRECRAWL_API_KEY``).
+1. ``LIGHTRAG_API_KEY`` via ``hermes_cli.config.get_env_value`` -- os.environ
+   (scope-aware) then ``~/.hermes/.env``. Exact parity with how
+   ``tools/web_tools.py`` reads ``FIRECRAWL_API_KEY``.
 2. Fallback: the ``LIGHTRAG_API_KEY`` line of the LightRAG server's own
    ``.env`` (``<HERMES_HOME>/lightrag/LightRAG/.env``), read directly in
    Python. Lets the tool work before the key is hoisted into the Hermes
@@ -40,7 +41,12 @@ import urllib.request
 from pathlib import Path
 from typing import Optional, Tuple
 
-from agent.secret_scope import get_secret
+# get_env_value (not agent.secret_scope.get_secret) so a key set via
+# `hermes config set` — which lands in ~/.hermes/.env, NOT os.environ for a
+# fresh CLI process — is actually picked up. This is the exact helper
+# tools/web_tools.py uses for FIRECRAWL_API_KEY (`_gev`); it is still
+# scope-aware for the os.environ read, then falls back to the .env file.
+from hermes_cli.config import get_env_value as _gev
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +73,7 @@ _TIMEOUT_HEALTH = 3
 
 def _base_url() -> str:
     """LightRAG base URL: ``LIGHTRAG_URL`` override or the local default."""
-    return (get_secret("LIGHTRAG_URL", _DEFAULT_URL) or _DEFAULT_URL).rstrip("/")
+    return (_gev("LIGHTRAG_URL") or _DEFAULT_URL).rstrip("/")
 
 
 def _server_env_candidates() -> list[Path]:
@@ -109,7 +115,7 @@ def _read_key_from_env_file(path: Path) -> Optional[str]:
 
 def _resolve_api_key() -> Optional[str]:
     """Resolve the LightRAG API key server-side (never returned to the model)."""
-    env_key = (get_secret("LIGHTRAG_API_KEY", "") or "").strip()
+    env_key = (_gev("LIGHTRAG_API_KEY") or "").strip()
     if env_key:
         return env_key
     for path in _server_env_candidates():

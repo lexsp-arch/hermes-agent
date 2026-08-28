@@ -44,21 +44,21 @@ class TestReadKeyFromEnvFile:
 
 class TestResolveApiKey:
     def test_env_wins_over_file(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(lr, "get_secret", lambda name, default=None: "from-env")
+        monkeypatch.setattr(lr, "_gev", lambda name: "from-env")
         monkeypatch.setattr(
             lr, "_server_env_candidates", lambda: [tmp_path / "unused.env"]
         )
         assert lr._resolve_api_key() == "from-env"
 
     def test_file_fallback_when_env_unset(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(lr, "get_secret", lambda name, default=None: default)
+        monkeypatch.setattr(lr, "_gev", lambda name: None)
         env = tmp_path / ".env"
         env.write_text("LIGHTRAG_API_KEY=from-file\n", encoding="utf-8")
         monkeypatch.setattr(lr, "_server_env_candidates", lambda: [env])
         assert lr._resolve_api_key() == "from-file"
 
     def test_none_when_nothing_resolves(self, monkeypatch):
-        monkeypatch.setattr(lr, "get_secret", lambda name, default=None: default)
+        monkeypatch.setattr(lr, "_gev", lambda name: None)
         monkeypatch.setattr(lr, "_server_env_candidates", lambda: [])
         assert lr._resolve_api_key() is None
 
