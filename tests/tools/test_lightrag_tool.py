@@ -1,0 +1,221 @@
+"""Tests for the LightRAG tool module.
+
+Network-free: every test either exercises pure parsing/validation logic or
+monkeypatches ``_request`` / ``_resolve_api_key``. No live LightRAG server
+is required.
+"""
+
+import json
+
+import pytest
+
+import tools.lightrag_tool as lr
+
+
+# ---------------------------------------------------------------------------
+# .env fallback key parsing
+# ---------------------------------------------------------------------------
+
+
+class TestReadKeyFromEnvFile:
+    def test_plain(self, tmp_path):
+        p = tmp_path / ".env"
+        p.write_text("FOO=1\nLIGHTRAG_API_KEY=abc123\nBAR=2\n", encoding="utf-8")
+        assert lr._read_key_from_env_file(p) == "abc123"
+
+    def test_bom_and_quotes_and_export(self, tmp_path):
+        p = tmp_path / ".env"
+        p.write_text('﻿export LIGHTRAG_API_KEY="q u o t e d"\n', encoding="utf-8")
+        assert lr._read_key_from_env_file(p) == "q u o t e d"
+
+    def test_missing_file(self, tmp_path):
+        assert lr._read_key_from_env_file(tmp_path / "nope.env") is None
+
+    def test_key_absent(self, tmp_path):
+        p = tmp_path / ".env"
+        p.write_text("OTHER=x\n", encoding="utf-8")
+        assert lr._read_key_from_env_file(p) is None
+
+    def test_empty_value_ignored(self, tmp_path):
+        p = tmp_path / ".env"
+        p.write_text("LIGHTRAG_API_KEY=\n", encoding="utf-8")
+        assert lr._read_key_from_env_file(p) is None
+
+
+class TestResolveApiKey:
+    def test_env_wins_over_file(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(lr, "get_secret", lambda name, default=None: "from-env")
+        monkeypatch.setattr(
+            lr, "_server_env_candidates", lambda: [tmp_path / "unused.env"]
+        )
+        assert lr._resolve_api_key() == "from-env"
+
+    def test_file_fallback_when_env_unset(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(lr, "get_secret", lambda name, default=None: default)
+        env = tmp_path / ".env"
+        env.write_text("LIGHTRAG_API_KEY=from-file\n", encoding="utf-8")
+        monkeypatch.setattr(lr, "_server_env_candidates", lambda: [env])
+        assert lr._resolve_api_key() == "from-file"
+
+    def test_none_when_nothing_resolves(self, monkeypatch):
+        monkeypatch.setattr(lr, "get_secret", lambda name, default=None: default)
+        monkeypatch.setattr(lr, "_server_env_candidates", lambda: [])
+        assert lr._resolve_api_key() is None
+
+
+# ---------------------------------------------------------------------------
+# Input validation (no network — guards return before _request)
+# ---------------------------------------------------------------------------
+
+
+class TestValidation:
+    def test_query_empty(self):
+        assert json.loads(lr.lightrag_query(""))["error"]
+
+    def test_query_bad_mode(self):
+        err = json.loads(lr.lightrag_query("q", mode="banana"))["error"]
+        assert "invalid mode" in err
+
+    def test_ingest_empty_text(self):
+        assert json.loads(lr.lightrag_ingest_text("", "s.md"))["error"]
+
+    def test_ingest_missing_source(self):
+        assert json.loads(lr.lightrag_ingest_text("body", ""))["error"]
+
+    def test_delete_missing_id(self):
+        assert json.loads(lr.lightrag_delete_document(""))["error"]
+
+
+# ---------------------------------------------------------------------------
+# Response handling (monkeypatched _request)
+# ---------------------------------------------------------------------------
+
+
+class TestQuery:
+    def test_unwraps_response_field(self, monkeypatch):
+        monkeypatch.setattr(
+            lr, "_request", lambda *a, **k: (True, {"response": "the answer"})
+        )
+        out = json.loads(lr.lightrag_query("q", mode="local"))
+        assert out == {"mode": "local", "response": "the answer"}
+
+    def test_transport_error_becomes_tool_error(self, monkeypatch):
+        monkeypatch.setattr(lr, "_request", lambda *a, **k: (False, "server down"))
+        assert json.loads(lr.lightrag_query("q"))["error"] == "server down"
+
+
+class TestIngest:
+    def test_success_shape(self, monkeypatch):
+        monkeypatch.setattr(
+            lr, "_request", lambda *a, **k: (True, {"status": "success"})
+        )
+        out = json.loads(lr.lightrag_ingest_text("body", "note.md"))
+        assert out["status"] == "success"
+        assert out["file_source"] == "note.md"
+        assert "background" in out["note"]
+
+
+class TestStatus:
+    def test_counts_and_failed_and_pipeline(self, monkeypatch):
+        def fake_request(method, path, *a, **k):
+            if path == "/documents":
+                return True, {
+                    "statuses": {
+                        "processed": [{"id": "a"}, {"id": "b"}],
+                        "failed": [
+                            {"id": "c", "file_path": "x.md", "error": "boom"}
+                        ],
+                    }
+                }
+            if path == "/health":
+                return True, {"pipeline_busy": True, "pipeline_status": "extracting"}
+            raise AssertionError(path)
+
+        monkeypatch.setattr(lr, "_request", fake_request)
+        out = json.loads(lr.lightrag_status())
+        assert out["counts"] == {"processed": 2, "failed": 1}
+        assert out["failed"][0] == {"id": "c", "file_path": "x.md", "error": "boom"}
+        assert out["pipeline_busy"] is True
+        assert out["pipeline_status"] == "extracting"
+
+    def test_health_failure_is_non_fatal(self, monkeypatch):
+        def fake_request(method, path, *a, **k):
+            if path == "/documents":
+                return True, {"statuses": {"processed": [{"id": "a"}]}}
+            return False, "health unreachable"
+
+        monkeypatch.setattr(lr, "_request", fake_request)
+        out = json.loads(lr.lightrag_status())
+        assert out["counts"] == {"processed": 1}
+        assert "pipeline_busy" not in out
+
+
+class TestDelete:
+    def test_busy_guard(self, monkeypatch):
+        monkeypatch.setattr(
+            lr, "_request", lambda *a, **k: (True, {"status": "busy"})
+        )
+        err = json.loads(lr.lightrag_delete_document("doc-1"))["error"]
+        assert "busy" in err
+
+    def test_success(self, monkeypatch):
+        monkeypatch.setattr(
+            lr, "_request", lambda *a, **k: (True, {"status": "success"})
+        )
+        out = json.loads(lr.lightrag_delete_document("doc-1"))
+        assert out == {"status": "success", "doc_id": "doc-1"}
+
+
+# ---------------------------------------------------------------------------
+# _request: missing key short-circuits before any HTTP
+# ---------------------------------------------------------------------------
+
+
+def test_request_without_key_returns_error(monkeypatch):
+    monkeypatch.setattr(lr, "_resolve_api_key", lambda: None)
+    ok, msg = lr._request("GET", "/documents")
+    assert ok is False
+    assert "API key not found" in msg
+
+
+# ---------------------------------------------------------------------------
+# check_lightrag_requirements gating
+# ---------------------------------------------------------------------------
+
+
+def test_requirements_false_without_key(monkeypatch):
+    monkeypatch.setattr(lr, "_resolve_api_key", lambda: None)
+    assert lr.check_lightrag_requirements() is False
+
+
+# ---------------------------------------------------------------------------
+# Registry wiring
+# ---------------------------------------------------------------------------
+
+
+def test_tools_registered():
+    from tools.registry import registry
+
+    for name in (
+        "lightrag_query",
+        "lightrag_ingest_text",
+        "lightrag_status",
+        "lightrag_delete_document",
+    ):
+        entry = registry.get_entry(name)
+        assert entry is not None, f"{name} not registered"
+        assert entry.toolset == "lightrag"
+        assert entry.check_fn is lr.check_lightrag_requirements
+
+
+def test_toolset_in_toolsets_map():
+    import toolsets
+
+    assert "lightrag" in toolsets.TOOLSETS
+    assert set(toolsets.TOOLSETS["lightrag"]["tools"]) == {
+        "lightrag_query",
+        "lightrag_ingest_text",
+        "lightrag_status",
+        "lightrag_delete_document",
+    }
+    assert "lightrag_query" in toolsets._HERMES_CORE_TOOLS
