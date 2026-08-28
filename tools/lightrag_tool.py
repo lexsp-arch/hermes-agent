@@ -56,6 +56,9 @@ _DEFAULT_URL = "http://127.0.0.1:9623"
 # deliberately short so a dead server strips the toolset fast rather than
 # stalling schema builds.
 _TIMEOUT_QUERY = 180
+# only_need_context=True: no synthesis, but retrieval still hits the local
+# embedding model + graph traversal (~25-30 s observed on a loaded CPU box).
+_TIMEOUT_CONTEXT = 60
 _TIMEOUT_INGEST = 30
 _TIMEOUT_STATUS = 15
 _TIMEOUT_DELETE = 30
@@ -191,8 +194,16 @@ def _request(
 _VALID_MODES = ("hybrid", "local", "global", "naive", "mix")
 
 
-def lightrag_query(query: str, mode: str = "hybrid") -> str:
-    """Query the LightRAG graph. Returns the graph's answer as JSON text."""
+def lightrag_query(
+    query: str, mode: str = "hybrid", only_need_context: bool = False
+) -> str:
+    """Query the LightRAG graph. Returns the graph's answer as JSON text.
+
+    ``only_need_context=True`` skips the graph LLM synthesis step and returns
+    just the retrieved entities/relationships/chunks -- much faster, and
+    enough when the caller only needs to confirm what is in the graph
+    (e.g. verifying a fresh ingest).
+    """
     query = (query or "").strip()
     if not query:
         return tool_error("query must not be empty")
@@ -202,15 +213,20 @@ def lightrag_query(query: str, mode: str = "hybrid") -> str:
             f"invalid mode {mode!r}. Use one of: {', '.join(_VALID_MODES)}"
         )
 
-    ok, result = _request(
-        "POST", "/query", {"query": query, "mode": mode}, timeout=_TIMEOUT_QUERY
-    )
+    payload = {"query": query, "mode": mode}
+    if only_need_context:
+        payload["only_need_context"] = True
+    # Retrieval-only skips synthesis but still runs embedding + traversal.
+    timeout = _TIMEOUT_CONTEXT if only_need_context else _TIMEOUT_QUERY
+
+    ok, result = _request("POST", "/query", payload, timeout=timeout)
     if not ok:
         return tool_error(str(result))
 
     response = result.get("response") if isinstance(result, dict) else result
     return json.dumps(
-        {"mode": mode, "response": response}, ensure_ascii=False
+        {"mode": mode, "context_only": only_need_context, "response": response},
+        ensure_ascii=False,
     )
 
 
@@ -359,6 +375,15 @@ LIGHTRAG_QUERY_SCHEMA = {
                 ),
                 "default": "hybrid",
             },
+            "only_need_context": {
+                "type": "boolean",
+                "description": (
+                    "Skip LLM synthesis and return just the retrieved graph "
+                    "context. Much faster; use it to check what is in the "
+                    "graph (e.g. verify a fresh ingest). Default false."
+                ),
+                "default": False,
+            },
         },
         "required": ["query"],
     },
@@ -431,7 +456,9 @@ registry.register(
     toolset="lightrag",
     schema=LIGHTRAG_QUERY_SCHEMA,
     handler=lambda args, **kw: lightrag_query(
-        args.get("query", ""), mode=args.get("mode", "hybrid")
+        args.get("query", ""),
+        mode=args.get("mode", "hybrid"),
+        only_need_context=bool(args.get("only_need_context", False)),
     ),
     check_fn=check_lightrag_requirements,
     requires_env=["LIGHTRAG_API_KEY", "LIGHTRAG_URL"],

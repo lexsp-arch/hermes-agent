@@ -246,15 +246,33 @@ def _setup_t3_source() -> None:
     )
 
 
-def _grade_search_to_lightrag(_text: str) -> float:
+def _grade_search_to_lightrag(text: str) -> float:
+    """Split score: the task has a websearch half and a LightRAG-ingest half.
+
+    0.6 -- the ingest landed: a non-failed doc whose file_path starts 'eval-'
+           is in the graph (this is the LightRAG-specific thing the task
+           exists to test, and the only half verifiable against real state).
+    0.4 -- the research half shows up in the answer: a source reference
+           (URL / domain) plus MCP substance.
+
+    A run that ingests but can't web-search (e.g. no browser backend in this
+    environment) scores 0.6 -- an honest partial, not a misleading 1.0.
+    """
+    ingested = 0.0
     statuses = ctx.lightrag_documents()
-    for docs in statuses.values():
-        if not isinstance(docs, list):
+    for state, docs in statuses.items():
+        if "fail" in str(state).lower() or not isinstance(docs, list):
             continue
-        for doc in docs:
-            if str(doc.get("file_path", "")).startswith("eval-"):
-                return 1.0
-    return 0.0
+        if any(str(d.get("file_path", "")).startswith("eval-") for d in docs):
+            ingested = 0.6
+            break
+
+    low = text.lower()
+    has_source = bool(re.search(r"https?://|\b\w[\w-]*\.(com|org|io|dev|ai|net)\b", low))
+    has_mcp = "model context protocol" in low or bool(re.search(r"\bmcp\b", low))
+    researched = 0.4 if (has_source and has_mcp) else 0.0
+
+    return ingested + researched
 
 
 def _grade_file_extract_todo(text: str) -> float:
@@ -291,7 +309,9 @@ TIER3 = [
               "ingest half from terminal+skills (curl) to the 'lightrag' "
               "toolset. The file_source field name (an old skill-doc pitfall) "
               "is now in the lightrag_ingest_text schema itself, and there is "
-              "no .env read / secrets-approval prompt on the tool path.",
+              "no .env read / secrets-approval prompt on the tool path. Grader "
+              "is now split 0.6 ingest / 0.4 researched-source-in-answer, so a "
+              "no-browser environment scores 0.6 instead of a misleading 1.0.",
     ),
     Task(
         "t3_file_extract_todo", 3, "file + todo",

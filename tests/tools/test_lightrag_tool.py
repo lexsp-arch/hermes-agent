@@ -97,11 +97,42 @@ class TestQuery:
             lr, "_request", lambda *a, **k: (True, {"response": "the answer"})
         )
         out = json.loads(lr.lightrag_query("q", mode="local"))
-        assert out == {"mode": "local", "response": "the answer"}
+        assert out == {
+            "mode": "local",
+            "context_only": False,
+            "response": "the answer",
+        }
 
     def test_transport_error_becomes_tool_error(self, monkeypatch):
         monkeypatch.setattr(lr, "_request", lambda *a, **k: (False, "server down"))
         assert json.loads(lr.lightrag_query("q"))["error"] == "server down"
+
+    def test_only_need_context_sets_payload_and_short_timeout(self, monkeypatch):
+        seen = {}
+
+        def fake_request(method, path, payload=None, timeout=None):
+            seen["payload"] = payload
+            seen["timeout"] = timeout
+            return True, {"response": "ctx"}
+
+        monkeypatch.setattr(lr, "_request", fake_request)
+        out = json.loads(lr.lightrag_query("q", only_need_context=True))
+        assert seen["payload"]["only_need_context"] is True
+        assert seen["timeout"] == lr._TIMEOUT_CONTEXT
+        assert out["context_only"] is True
+
+    def test_full_query_uses_long_timeout_and_no_context_flag(self, monkeypatch):
+        seen = {}
+
+        def fake_request(method, path, payload=None, timeout=None):
+            seen["payload"] = payload
+            seen["timeout"] = timeout
+            return True, {"response": "prose"}
+
+        monkeypatch.setattr(lr, "_request", fake_request)
+        lr.lightrag_query("q")
+        assert "only_need_context" not in seen["payload"]
+        assert seen["timeout"] == lr._TIMEOUT_QUERY
 
 
 class TestIngest:
