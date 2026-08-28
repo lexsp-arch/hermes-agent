@@ -1,0 +1,19 @@
+{
+  "task_id": "t3_file_extract_todo",
+  "tier": 3,
+  "capability": "file + todo",
+  "prompt": "Lies die Datei C:\\Users\\alexa\\AppData\\Local\\hermes\\evals-scratch\\t3_source.txt (eine Liste mit drei Punkten) und lege fuer jeden Punkt einen eigenen Todo-Eintrag an.",
+  "api_turns": 3,
+  "tool_calls": 2,
+  "tool_names": {
+    "read_file": 1,
+    "todo": 1
+  },
+  "final_response": "Fertig. Die Datei enthielt drei Punkte, die ich als Todo-Einträge angelegt habe:\n\n1. Kaffeemaschine entkalken\n2. Skript für Backup schreiben\n3. Rechnung Nr. 4471 prüfen\n\nAlle drei stehen jetzt in der Todo-Liste (Status: pending).",
+  "score": 1.0,
+  "prompt_tokens": 14480,
+  "completion_tokens": 286,
+  "total_tokens": 14766,
+  "wall_s": 42.2,
+  "error": null
+}

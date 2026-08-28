@@ -1,0 +1,19 @@
+{
+  "task_id": "t2_lightrag_query",
+  "tier": 2,
+  "capability": "lightrag skill",
+  "prompt": "Frag im LightRAG-Wissensgraphen ab: wie lief das Hermes Dreaming-Plugin urspruenglich laut dem alten Dokument?",
+  "api_turns": 4,
+  "tool_calls": 4,
+  "tool_names": {
+    "skill_view": 1,
+    "terminal": 3
+  },
+  "final_response": "Laut dem alten Dokument (**auto-research-2026-08-23**, Referenz [1]) sah die ursprüngliche Konfiguration so aus:\n\n**Hermes Dreaming-Plugin – ursprünglicher Ablauf:**\n\n- **Konfiguriert in `State-Snapshot`** (nicht direkt in der aktuellen `config.yaml`)\n- **Schedule:** `0 4 * * *` → läuft täglich um **04:00 Uhr**\n- **Dream Diary Path:** `C:/Users/alexa/AppData/Local/hermes/plugins/dreaming/DREAMS.md`\n- **Externe Quelle:** Repository `seamusmore/hermes-dreaming` auf GitHub (1 Stern, letztes Update 2026-08-10)\n- **Beschreibung:** „Agent dreaming plugin — memory consolidation with Light/REM/Deep phases\"\n\n**Wichtig:** Das Plugin läuft über den Mechanismus `plugins.dreaming.schedule` in der Konfiguration – **nicht** über manuelle Cronjobs. Ein leeres `cron`-Listing ist also **kein Indiz** dafür, dass das Plugin inaktiv ist.\n\nDerzeit ist das Plugin **deaktiviert/deinstalliert**: Es steht nicht mehr in der aktiven `config.yaml`, und das Plugin-Verzeichnis existiert nicht mehr. Die Referenz blieb nur in alten Snapshots erhalten.",
+  "score": 1.0,
+  "prompt_tokens": 45343,
+  "completion_tokens": 764,
+  "total_tokens": 46107,
+  "wall_s": 156.4,
+  "error": null
+}

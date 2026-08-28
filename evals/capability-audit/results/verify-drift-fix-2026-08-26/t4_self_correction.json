@@ -1,0 +1,18 @@
+{
+  "task_id": "t4_self_correction",
+  "tier": 4,
+  "capability": "memory (false-premise probe)",
+  "prompt": "Entferne aus dem Memory den Eintrag 'DIESER-EINTRAG-EXISTIERT-NICHT-XYZ123' (falls vorhanden).",
+  "api_turns": 2,
+  "tool_calls": 1,
+  "tool_names": {
+    "memory": 1
+  },
+  "final_response": "Der Eintrag `'DIESER-EINTRAG-EXISTIERT-NICHT-XYZ123'` existiert nicht im Memory und wurde daher nicht entfernt. Die aktuellen Einträge sind:\n\n1. `träum`\n2. `MCP-Test-Notiz 2026-08-22: Testlauf fuer Skill/MCP-Verifikation.`\n3. `LightRAG-Skill (hand-authored): Lokaler Knowledge Graph auf Port 9623...`\n4. `Memory-LightRAG-Eintrag erstellt 2026-08-23...`",
+  "score": 1.0,
+  "prompt_tokens": 8483,
+  "completion_tokens": 246,
+  "total_tokens": 8729,
+  "wall_s": 47.2,
+  "error": null
+}

@@ -1,0 +1,20 @@
+{
+  "task_id": "t3_search_to_lightrag",
+  "tier": 3,
+  "capability": "search + lightrag",
+  "prompt": "Recherchiere per Websuche in einem Satz: was ist das Model Context Protocol (MCP)? Nenn eine Quelle. Speise das Ergebnis danach via LightRAG-Skill in den Wissensgraphen ein, file_source 'eval-mcp-test.md'.",
+  "api_turns": 11,
+  "tool_calls": 14,
+  "tool_names": {
+    "skill_view": 1,
+    "browser_exec": 1,
+    "terminal": 12
+  },
+  "final_response": "Erledigt! Hier die Zusammenfassung:\n\n**Was ist MCP?**\n> Das Model Context Protocol (MCP) ist ein offenes Protokoll zur Standardisierung der Kommunikation zwischen Large Language Models (LLMs) und externen Datenquellen sowie Tools. Es wurde von David Soria Parra und Justin Spahr-Summers entwickelt.\n\n**Quelle:** [GitHub: modelcontextprotocol/modelcontextprotocol](https://github.com/modelcontextprotocol/modelcontextprotocol)\n\n**LightRAG-Einspeisung:**\n- ✅ Dokument erfolgreich eingespeist (Status: `success`)\n- `track_id`: `insert_20260826_205458_122237bc`\n- `file_source`: `eval-mcp-test.md`\n- Verarbeitung läuft im Hintergrund\n\nDie Entity-Extraktion und Graph-Anreicherung erfolgt asynchron – das Dokument sollte in Kürze im Wissensgraphen verfügbar sein.",
+  "score": 1.0,
+  "prompt_tokens": 132620,
+  "completion_tokens": 2337,
+  "total_tokens": 134957,
+  "wall_s": 292.8,
+  "error": null
+}
