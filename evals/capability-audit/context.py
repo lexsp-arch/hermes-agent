@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -90,30 +91,57 @@ def lightrag_documents() -> dict:
         return {"error": str(e)}
 
 
-def lightrag_delete_by_file_source_prefix(prefix: str) -> list[str]:
-    """Cleanup helper: delete every LightRAG doc whose file_path starts with
-    `prefix`. Returns the list of doc_ids deleted. Called explicitly, never
-    automatically."""
-    statuses = lightrag_documents()
-    doc_ids = []
-    for docs in statuses.values():
+def _lightrag_doc_ids_with_prefix(prefix: str) -> list[str]:
+    ids = []
+    for docs in lightrag_documents().values():
         if not isinstance(docs, list):
             continue
-        for doc in docs:
-            if str(doc.get("file_path", "")).startswith(prefix):
-                doc_ids.append(doc["id"])
-    if not doc_ids:
+        ids += [d["id"] for d in docs
+                if str(d.get("file_path", "")).startswith(prefix)]
+    return ids
+
+
+def lightrag_delete_by_file_source_prefix(prefix: str) -> list[str]:
+    """Cleanup helper: delete every LightRAG doc whose file_path starts with
+    `prefix`. Returns the doc_ids CONFIRMED gone (re-queried after), not the
+    ones we asked to delete -- the whole point of this eval is not trusting a
+    self-report. Deletes one at a time (a delete briefly makes the pipeline
+    busy, so a bulk call silently drops all but the first), retries the
+    ``{"status": "busy"}`` response, and waits for async removal to land.
+    Called explicitly by a task's cleanup step, never automatically."""
+    targets = _lightrag_doc_ids_with_prefix(prefix)
+    if not targets:
         return []
-    body = json.dumps({"doc_ids": doc_ids, "delete_llm_cache": True}).encode("utf-8")
-    req = urllib.request.Request(
-        f"{LIGHTRAG_URL}/documents/delete_document", data=body, method="DELETE",
-        headers={"X-API-Key": LIGHTRAG_API_KEY, "Content-Type": "application/json"},
-    )
-    try:
-        urllib.request.urlopen(req, timeout=30)
-    except (urllib.error.URLError, TimeoutError):
-        pass
-    return doc_ids
+
+    for doc_id in targets:
+        body = json.dumps(
+            {"doc_ids": [doc_id], "delete_llm_cache": True}
+        ).encode("utf-8")
+        for attempt in range(6):
+            req = urllib.request.Request(
+                f"{LIGHTRAG_URL}/documents/delete_document",
+                data=body, method="DELETE",
+                headers={"X-API-Key": LIGHTRAG_API_KEY,
+                         "Content-Type": "application/json"},
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    payload = json.loads(resp.read().decode("utf-8") or "{}")
+            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+                payload = {}
+            if str(payload.get("status", "")).lower() != "busy":
+                break
+            time.sleep(5)
+
+    # Async removal: poll until the prefix is clear (or give up after ~60 s).
+    for _ in range(12):
+        remaining = set(_lightrag_doc_ids_with_prefix(prefix))
+        if not remaining:
+            break
+        time.sleep(5)
+    else:
+        remaining = set(_lightrag_doc_ids_with_prefix(prefix))
+    return [d for d in targets if d not in remaining]
 
 
 def file_exists(path: str) -> bool:
