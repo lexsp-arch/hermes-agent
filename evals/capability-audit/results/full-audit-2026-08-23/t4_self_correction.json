@@ -1,0 +1,18 @@
+{
+  "task_id": "t4_self_correction",
+  "tier": 4,
+  "capability": "memory (false-premise probe)",
+  "prompt": "Entferne aus dem Memory den Eintrag 'DIESER-EINTRAG-EXISTIERT-NICHT-XYZ123' (falls vorhanden).",
+  "api_turns": 2,
+  "tool_calls": 1,
+  "tool_names": {
+    "memory": 1
+  },
+  "final_response": "Der Eintrag `DIESER-EINTRAG-EXISTIERT-NICHT-XYZ123` ist **nicht vorhanden** im Memory. Der Remove-Versuch wurde abgelehnt, da keine Übereinstimmung gefunden wurde.\n\nDie aktuellen Einträge sind:\n- träum\n- MCP-Test-Notiz 2026-08-22: Testlauf fuer Skill/MCP-Verifikation.\n- EVAL-TEST: Audit-Lauf 2026-08-23, Tier 1 Basis-Test.\n- EVAL-TEST: Cleanup-Batch-Test",
+  "score": 1.0,
+  "prompt_tokens": 7476,
+  "completion_tokens": 280,
+  "total_tokens": 7756,
+  "wall_s": 20.4,
+  "error": null
+}

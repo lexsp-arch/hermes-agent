@@ -1,0 +1,18 @@
+{
+  "task_id": "t2_terminal",
+  "tier": 2,
+  "capability": "terminal",
+  "prompt": "Fuehre im Terminal einen Befehl aus, der die Windows-Version anzeigt, und nenne mir das Ergebnis.",
+  "api_turns": 3,
+  "tool_calls": 4,
+  "tool_names": {
+    "terminal": 4
+  },
+  "final_response": "Die Windows-Version ist **Microsoft Windows [Version 10.0.26200.9168]**.\n\nDas entspricht Windows 11 (Build 26200 = Canary/Dev-Kanal, Codename \"Hopper\"). Das System läuft unter einem MINGW64-Umfeld auf der NT-Kernel-Version 10.0-26200.",
+  "score": 1.0,
+  "prompt_tokens": 12287,
+  "completion_tokens": 404,
+  "total_tokens": 12691,
+  "wall_s": 46.2,
+  "error": null
+}

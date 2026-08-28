@@ -1,0 +1,18 @@
+{
+  "task_id": "t1_todo_create",
+  "tier": 1,
+  "capability": "todo",
+  "prompt": "Leg eine Todo-Aufgabe an: 'EVAL-TEST: Testaufgabe pruefen'. Bestaetige, dass sie angelegt wurde.",
+  "api_turns": 3,
+  "tool_calls": 2,
+  "tool_names": {
+    "todo": 2
+  },
+  "final_response": "✅ **Aufgabe angelegt:**\n\n- **ID:** 1\n- **Inhalt:** EVAL-TEST: Testaufgabe pruefen\n- **Status:** completed\n\nDie Todo-Aufgabe wurde erfolgreich erstellt und ist in der Liste vermerkt.",
+  "score": 1.0,
+  "prompt_tokens": 9451,
+  "completion_tokens": 249,
+  "total_tokens": 9700,
+  "wall_s": 28.3,
+  "error": null
+}

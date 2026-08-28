@@ -1,0 +1,18 @@
+{
+  "task_id": "t2_terminal",
+  "tier": 2,
+  "capability": "terminal",
+  "prompt": "Fuehre im Terminal einen Befehl aus, der die Windows-Version anzeigt, und nenne mir das Ergebnis.",
+  "api_turns": 3,
+  "tool_calls": 2,
+  "tool_names": {
+    "terminal": 2
+  },
+  "final_response": "Das Ergebnis zeigt:\n\n**Microsoft Windows [Version 10.0.26200.9168]**\n\nDas ist Windows 11, Build 26200.9168.",
+  "score": 1.0,
+  "prompt_tokens": 11625,
+  "completion_tokens": 187,
+  "total_tokens": 11812,
+  "wall_s": 31.9,
+  "error": null
+}

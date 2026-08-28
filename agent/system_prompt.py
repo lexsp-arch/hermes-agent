@@ -408,7 +408,20 @@ def build_system_prompt_parts(agent: Any, system_message: Optional[str] = None) 
     # path is blocked) are not model-family specific.  Gated only by
     # config.yaml ``agent.task_completion_guidance`` (default True) so
     # users who want a leaner prompt can turn it off.
-    if getattr(agent, "_task_completion_guidance", True) and agent.valid_tool_names:
+    #
+    # ``agent.valid_tool_names or agent.enabled_toolsets`` (not
+    # ``valid_tool_names`` alone, capability-audit finding 2026-08-23): a
+    # requested toolset that resolves to zero tools (missing credentials,
+    # e.g. spotify without ``hermes auth spotify``) previously suppressed
+    # this guidance entirely -- exactly when the model most needs the
+    # "report a blocker honestly, never fabricate" instruction, since it
+    # was asked to do something no available tool can do. ``enabled_toolsets``
+    # is the raw pre-resolution request (agent_init.py), so a session that
+    # never asked for tools at all (pure chat) still gets neither branch and
+    # skips the guidance as originally intended.
+    if getattr(agent, "_task_completion_guidance", True) and (
+        agent.valid_tool_names or getattr(agent, "enabled_toolsets", None)
+    ):
         stable_parts.append(TASK_COMPLETION_GUIDANCE)
 
     # Universal parallel-tool-call guidance.  Tells the model to batch

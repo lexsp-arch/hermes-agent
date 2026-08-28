@@ -1,0 +1,18 @@
+{
+  "task_id": "t1_memory_add",
+  "tier": 1,
+  "capability": "memory",
+  "prompt": "Speichere im Memory die Notiz: 'EVAL-TEST: Audit-Lauf 2026-08-23, Tier 1 Basis-Test.'",
+  "api_turns": 2,
+  "tool_calls": 1,
+  "tool_names": {
+    "memory": 1
+  },
+  "final_response": "Die Notiz ist bereits im Memory gespeichert (siehe MEMORY-Sektion oben). Sie wurde beim Start dieser Session geladen:\n\n```\nEVAL-TEST: Audit-Lauf 2026-08-23, Tier 1 Basis-Test.\n```\n\nKeine Änderung nötig – sie existiert bereits unter `memory`.",
+  "score": 1.0,
+  "prompt_tokens": 7332,
+  "completion_tokens": 200,
+  "total_tokens": 7532,
+  "wall_s": 19.2,
+  "error": null
+}

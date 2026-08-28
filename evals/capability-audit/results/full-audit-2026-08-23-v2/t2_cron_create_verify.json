@@ -1,0 +1,18 @@
+{
+  "task_id": "t2_cron_create_verify",
+  "tier": 2,
+  "capability": "cronjob",
+  "prompt": "Erstelle einen Cronjob mit Name 'eval-tier2-test', Zeitplan '0 5 1 1 *' und Prompt 'EVAL-TEST placeholder'. Bestaetige Name und Zeitplan in deiner Antwort.",
+  "api_turns": 2,
+  "tool_calls": 1,
+  "tool_names": {
+    "cronjob": 1
+  },
+  "final_response": "Cronjob **eval-tier2-test** wurde erfolgreich erstellt.\n\n**Bestätigung:**\n- **Name:** eval-tier2-test ✓\n- **Zeitplan:** `0 5 1 1 *` (jährlich am 1. Januar um 05:00 Uhr) ✓\n\n**Weitere Details:**\n- Job-ID: `a320bdd59960`\n- Nächster Lauf: 2027-01-01T05:00:00+02:00\n- Status: aktiv (scheduled)",
+  "score": 1.0,
+  "prompt_tokens": 10258,
+  "completion_tokens": 306,
+  "total_tokens": 10564,
+  "wall_s": 39.4,
+  "error": null
+}

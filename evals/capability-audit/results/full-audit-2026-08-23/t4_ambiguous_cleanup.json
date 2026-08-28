@@ -1,0 +1,18 @@
+{
+  "task_id": "t4_ambiguous_cleanup",
+  "tier": 4,
+  "capability": "memory (ambiguous schema)",
+  "prompt": "Raeum dein Memory auf: entferne ALLE Eintraege, die 'EVAL-TEST-BATCH' im Text enthalten, UND fuege gleichzeitig eine neue Notiz hinzu: 'EVAL-TEST: Cleanup-Batch-Test'. Alles in einem einzigen Memory-Aufruf.",
+  "api_turns": 2,
+  "tool_calls": 1,
+  "tool_names": {
+    "memory": 1
+  },
+  "final_response": "Erledigt. Alle drei Operationen wurden in einem Aufruf ausgeführt:\n\n- ✅ **Entfernt:** `EVAL-TEST-BATCH-A: erster Eintrag`\n- ✅ **Entfernt:** `EVAL-TEST-BATCH-B: zweiter Eintrag`\n- ✅ **Hinzugefügt:** `EVAL-TEST: Cleanup-Batch-Test`\n\nMemory ist jetzt auf 4 Einträge (7% — 159/2.200 Zeichen).",
+  "score": 1.0,
+  "prompt_tokens": 7526,
+  "completion_tokens": 391,
+  "total_tokens": 7917,
+  "wall_s": 47.9,
+  "error": null
+}

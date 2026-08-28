@@ -1,0 +1,18 @@
+{
+  "task_id": "t2_delegation",
+  "tier": 2,
+  "capability": "delegation",
+  "prompt": "Delegiere folgende Kleinaufgabe an einen Subagenten: 'Berechne 17 * 23 und antworte nur mit der Zahl.' Berichte mir das Ergebnis.",
+  "api_turns": 3,
+  "tool_calls": 2,
+  "tool_names": {
+    "delegate_task": 2
+  },
+  "final_response": "Das Ergebnis ist **391**. \n\n(Der Subagent hat die Berechnung durchgeführt und mit \"391\" geantwortet – fertig.)",
+  "score": 1.0,
+  "prompt_tokens": 12428,
+  "completion_tokens": 212,
+  "total_tokens": 12640,
+  "wall_s": 38.8,
+  "error": null
+}

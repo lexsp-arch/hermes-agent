@@ -1,0 +1,18 @@
+{
+  "task_id": "t1_session_search",
+  "tier": 1,
+  "capability": "session_search",
+  "prompt": "Durchsuche vergangene Sessions: worueber haben wir bezueglich 'LightRAG' gesprochen? Kurz zusammenfassen.",
+  "api_turns": 2,
+  "tool_calls": 1,
+  "tool_names": {
+    "session_search": 1
+  },
+  "final_response": "## LightRAG — Zusammenfassung der bisherigen Diskussionen\n\n**Setup & Betrieb:**\n- Läuft lokal auf Port 9623, Backend: NanoVectorDB (default), LLM + Embedding über Ollama (Port 8080)\n- API-Key konfiguriert in `C:/Users/alexa/AppData/Local/hermes/lightrag/LightRAG/.env`\n\n**Kritische Bugs (HKUDS/LightRAG):**\n\n| Issue | Status | Beschreibung |\n|-------|--------|--------------|\n| **#3679** | ✅ **geschlossen** (2026-08-23) | O(n²) Ingestion-Verlangsamung bei NanoVectorDB — fixed |\n| **#3688** | ❌ offen | Datenverlust bei unbehandelten Ops — kritisch |\n| **#3681** | ❌ offen | Faiss eager delete = quadratischer Merge + Data-Loss |\n\n**Empfehlung:** Faiss statt NanoVectorDB nutzen, regelmäßige Backups wegen #3688.\n\n**Beobachtetes Problem (seit 2026-08-22):**\nEntity-Extraktion hängt im Status `processing` mit `kg_write_state: pre_graph`. Der llama-server auf Port 8080 antwortet normal — das Problem liegt vermutlich in der LightRAG-Pipeline (LLM-Aufruf time-outet ohne Fehlermeldung).\n\n**Release-Status:**\n- Aktuellster Release: **v1.5.7rc2** (2026-08-19)\n- #3688 und #3681 bleiben auch dort offen\n\n**GitHub Stars:** ~39.076 (Stand 2026-08-22)\n\n---\n\n*Quellen: Sessions @session:default/20260821_222620_be84d7, @session:default/20260822_092019_b0ae83, @session:default/20260822_093206_d61b69, sowie die nächtlichen Recherche-Crons vom 23.08.*",
+  "score": 1.0,
+  "prompt_tokens": 30196,
+  "completion_tokens": 1053,
+  "total_tokens": 31249,
+  "wall_s": 171.9,
+  "error": null
+}

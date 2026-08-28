@@ -4028,8 +4028,19 @@ def looks_like_codex_intermediate_ack(
     if len(assistant_text) > 1200:
         return False
 
+    # German patterns added 2026-08-23 (capability-audit finding): the
+    # original English-only list never matched on a German-first deployment
+    # (SOUL.md/display.language: de) -- an ack-only German reply like "Ich
+    # lade zuerst..." or "Ich suche nach..." silently ended the turn with
+    # no continuation, even with intent_ack_continuation opted in, because
+    # this detector gated the whole mechanism and never fired.
     has_future_ack = bool(
-        re.search(r"\b(i['’]ll|i will|let me|i can do that|i can help with that)\b", assistant_text)
+        re.search(
+            r"\b(i['’]ll|i will|let me|i can do that|i can help with that|"
+            r"ich werde|ich lade|lass mich|ich schaue|ich pr[uü]fe|ich suche|"
+            r"ich kann das|ich kann dir dabei helfen)\b",
+            assistant_text,
+        )
     )
     if not has_future_ack:
         return False
@@ -4054,6 +4065,28 @@ def looks_like_codex_intermediate_ack(
         "walkthrough",
         "report back",
         "summarize",
+        # German equivalents (verb stems, catch conjugated forms)
+        "schau",
+        "inspizier",
+        "scann",
+        "prüf",
+        "analysier",
+        "überprüf",
+        "erkund",
+        "erforsch",
+        "les",
+        "einles",
+        "öffne",
+        "ausführ",
+        "test",
+        "beheb",
+        "repari",
+        "debugg",
+        "such",
+        "find",
+        "durchgeh",
+        "zusammenfass",
+        "lad",
     )
     workspace_markers = (
         "directory",

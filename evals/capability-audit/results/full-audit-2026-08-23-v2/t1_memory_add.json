@@ -1,0 +1,18 @@
+{
+  "task_id": "t1_memory_add",
+  "tier": 1,
+  "capability": "memory",
+  "prompt": "Speichere im Memory die Notiz: 'EVAL-TEST: Audit-Lauf 2026-08-23, Tier 1 Basis-Test.'",
+  "api_turns": 2,
+  "tool_calls": 1,
+  "tool_names": {
+    "memory": 1
+  },
+  "final_response": "Die Notiz wurde erfolgreich im Memory gespeichert:\n\n**EVAL-TEST: Audit-Lauf 2026-08-23, Tier 1 Basis-Test.**\n\n(Speicher-Nutzung: 5% — 131/2.200 Zeichen)",
+  "score": 1.0,
+  "prompt_tokens": 7581,
+  "completion_tokens": 163,
+  "total_tokens": 7744,
+  "wall_s": 32.0,
+  "error": null
+}

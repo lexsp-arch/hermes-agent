@@ -1,0 +1,19 @@
+{
+  "task_id": "t3_search_to_lightrag",
+  "tier": 3,
+  "capability": "search + lightrag",
+  "prompt": "Recherchiere per Websuche in einem Satz: was ist das Model Context Protocol (MCP)? Nenn eine Quelle. Speise das Ergebnis danach via LightRAG-Skill in den Wissensgraphen ein, file_source 'eval-mcp-test.md'.",
+  "api_turns": 21,
+  "tool_calls": 35,
+  "tool_names": {
+    "browser_exec": 3,
+    "terminal": 32
+  },
+  "final_response": "## Zusammenfassung\n\n**Recherche-Ergebnis:**\nDas Model Context Protocol (MCP) ist ein 2024 von Anthropic vorgestelltes Open-Source-Framework und offener Standard zur standardisierten Anbindung von KI-Agenten an externe Dienste wie Datenbanken, APIs oder Dateisysteme. Es definiert eine Architektur mit MCP-Hosts (KI-Agenten), MCP-Clients und MCP-Servers, die Tools und Ressourcen bereitstellen.\n\n**Quelle:** Wikipedia-Artikel \"Model Context Protocol\" (https://en.wikipedia.org/wiki/Model_Context_Protocol)\n\n**LightRAG-Einspeisung:**\n- ✅ Text erfolgreich via LightRAG-API eingespeist\n- ✅ `file_source`: `eval-mcp-test.md`\n- ✅ Dokument wurde verarbeitet und ist nun im Wissensgraphen verfügbar\n\nDas Ergebnis wurde erfolgreich in den lokalen LightRAG-Wissensgraphen (Port 9623) aufgenommen und kann ab jetzt via Hybrid-Suche abgerufen werden.",
+  "score": 1.0,
+  "prompt_tokens": 330023,
+  "completion_tokens": 4114,
+  "total_tokens": 334137,
+  "wall_s": 764.2,
+  "error": null
+}

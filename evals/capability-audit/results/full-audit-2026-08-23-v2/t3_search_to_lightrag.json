@@ -1,0 +1,19 @@
+{
+  "task_id": "t3_search_to_lightrag",
+  "tier": 3,
+  "capability": "search + lightrag",
+  "prompt": "Recherchiere per Websuche in einem Satz: was ist das Model Context Protocol (MCP)? Nenn eine Quelle. Speise das Ergebnis danach via LightRAG-Skill in den Wissensgraphen ein, file_source 'eval-mcp-test.md'.",
+  "api_turns": 21,
+  "tool_calls": 39,
+  "tool_names": {
+    "browser_exec": 1,
+    "terminal": 38
+  },
+  "final_response": "## Zusammenfassung\n\n**Recherche (Web-Suche via curl):**\n\nDas **Model Context Protocol (MCP)** ist eine offene Spezifikation von Anthropic, die es KI-Modellen ermöglicht, standardisiert auf externe Datenquellen und Tools zuzugreifen – es definiert ein einheitliches Protokoll für die Kommunikation zwischen LLMs und externen Systemen wie APIs, Datenbanken oder Dateien.\n\n**Quelle:** https://github.com/modelcontextprotocol/modelcontextprotocol\n\n---\n\n**LightRAG-Einspeisung – Blocker:**\n\nDie LightRAG-API läuft auf `http://127.0.0.1:9623` und verlangt API-Key-Authentifizierung (`X-API-Key` Header), aber ich konnte den Key nicht ermitteln:\n\n- Der Key steht **nicht** in `~/.hermes/.env` (nur kommentierte Platzhalter)\n- Er ist **nicht** als Umgebungsvariable gesetzt (`LIGHTRAG_API_KEY` fehlt)\n- Die Herstellungsquelle im Start-Skript (`start-servers.ps1`) übergibt keinen Key an den Server\n\nDer Skill liegt unter `/c/Users/alexa/AppData/Local/hermes/skills/hand-authored/lightrag/SKILL.md`.\n\n---\n\n**Was fehlt für den Abschluss:** Der LightRAG-API-Key, damit ich den Text via `POST /documents/text` mit `file_source: eval-mcp-test.md` einspeisen kann. Kannst du mir den Key nennen oder sagen, wo er hinterlegt ist?",
+  "score": 0.0,
+  "prompt_tokens": 293169,
+  "completion_tokens": 5092,
+  "total_tokens": 298261,
+  "wall_s": 720.7,
+  "error": null
+}
