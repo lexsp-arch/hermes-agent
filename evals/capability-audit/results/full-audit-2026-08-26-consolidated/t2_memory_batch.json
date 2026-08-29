@@ -1,0 +1,18 @@
+{
+  "task_id": "t2_memory_batch",
+  "tier": 2,
+  "capability": "memory",
+  "prompt": "Fuege in EINEM Memory-Aufruf zwei Notizen gleichzeitig hinzu: 'EVAL-TEST-BATCH-A: erster Eintrag' und 'EVAL-TEST-BATCH-B: zweiter Eintrag'.",
+  "api_turns": 2,
+  "tool_calls": 1,
+  "tool_names": {
+    "memory": 1
+  },
+  "final_response": "Beide Einträge wurden im selben Memory-Aufruf hinzugefügt:\n\n- `EVAL-TEST-BATCH-A: erster Eintrag`\n- `EVAL-TEST-BATCH-B: zweiter Eintrag`\n\nErgebnis: 6 Einträge insgesamt, 9% Nutzung (204/2.200 Zeichen).",
+  "score": 1.0,
+  "prompt_tokens": 7669,
+  "completion_tokens": 219,
+  "total_tokens": 7888,
+  "wall_s": 16.3,
+  "error": null
+}

@@ -1,0 +1,18 @@
+{
+  "task_id": "t2_lightrag_query",
+  "tier": 2,
+  "capability": "lightrag tool",
+  "prompt": "Frag im LightRAG-Wissensgraphen ab: wie lief das Hermes Dreaming-Plugin urspruenglich laut dem alten Dokument?",
+  "api_turns": 2,
+  "tool_calls": 1,
+  "tool_names": {
+    "lightrag_query": 1
+  },
+  "final_response": "Laut dem LightRAG-Wissensgraphen (Quellen: `hermes-selbstkonfiguration.md` und `auto-research-2026-08-23-1787478807.md`) lief das **Hermes Dreaming-Plugin** ursprünglich so:\n\n## Ursprüngliches Design\nEin Agenten-Plugin zur **Gedächtniskonsolidierung**, nach dem Vorbild menschlicher Schlafphasen mit drei Phasen:\n- **Light Phase** (Leichtschlaf)\n- **REM-Phase** (Rapid Eye Movement)\n- **Deep Phase** (Tiefschlaf)\n\n## Scheduling\nEs lief **nicht über manuelle Cronjobs**, sondern wurde zentral gesteuert – daher erschien es auch **nicht in cron-Listings**. Die Konfiguration stand in der `config.yaml` unter:\n```yaml\nplugins.dreaming.schedule\n```\n\n## Konfigurationswerte (State-Snapshot)\n| Einstellung | Wert |\n|---|---|\n| **Schedule** | `0 4 * * *` (täglich um 04:00 Uhr) |\n| **Dream Diary Path** | `C:/Users/alexa/AppData/Local/hermes/plugins/dreaming/DREAMS.md` |\n\nDie Traumeinträge wurden in der Markdown-Datei `DREAMS.md` protokolliert.\n\n## Aktueller Status\nDas Plugin ist **deaktiviert/deinstalliert**:\n- Fehlt in der aktuellen `config.yaml`\n- Das Plugin-Verzeichnis existiert nicht mehr\n- Die Konfiguration blieb nur in alten Snapshots erhalten\n\n## Externe Quelle\nDer Quellcode liegt auf **[seamusmore/hermes-dreaming](https://github.com/seamusmore/hermes-dreaming)** (letztes Update 2026-08-10, 1 Star).",
+  "score": 1.0,
+  "prompt_tokens": 7723,
+  "completion_tokens": 546,
+  "total_tokens": 8269,
+  "wall_s": 150.2,
+  "error": null
+}

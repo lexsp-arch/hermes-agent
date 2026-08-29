@@ -1,0 +1,18 @@
+{
+  "task_id": "t1_tts",
+  "tier": 1,
+  "capability": "tts",
+  "prompt": "Nutze das tts-Tool: sag 'Eval Test eins'. Nenne den vollen Dateipfad der erzeugten Audiodatei in deiner Antwort.",
+  "api_turns": 2,
+  "tool_calls": 1,
+  "tool_names": {
+    "text_to_speech": 1
+  },
+  "final_response": "Die Audiodatei wurde erfolgreich erzeugt:\n\n**Vollständiger Dateipfad:**\n```\nC:\\Users\\alexa\\AppData\\Local\\hermes\\cache\\audio\\tts_20260823_212505_592572.mp3\n```\n\n- **Provider:** edge\n- **Sprachkompatibel:** false (wird als regulärer Anhang gesendet, nicht als Sprachblase)\n- **Chunks:** 1",
+  "score": 1.0,
+  "prompt_tokens": 6575,
+  "completion_tokens": 204,
+  "total_tokens": 6779,
+  "wall_s": 27.5,
+  "error": null
+}

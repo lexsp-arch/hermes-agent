@@ -74,6 +74,8 @@ _HERMES_CORE_TOOLS = [
     "execute_code", "delegate_task",
     # Cronjob management
     "cronjob",
+    # LightRAG knowledge graph (gated on key + server reachable via check_fn)
+    "lightrag_query", "lightrag_ingest_text", "lightrag_status", "lightrag_delete_document",
     # Home Assistant smart home control (gated on HASS_TOKEN via check_fn)
     "ha_list_entities", "ha_get_state", "ha_list_services", "ha_call_service",
     # Kanban multi-agent coordination — only in schema when the agent is
@@ -219,7 +221,13 @@ TOOLSETS = {
         "tools": ["cronjob"],
         "includes": []
     },
-    
+
+    "lightrag": {
+        "description": "Local LightRAG knowledge-graph access (query, ingest text, status, delete document) - no API key or curl handling needed",
+        "tools": ["lightrag_query", "lightrag_ingest_text", "lightrag_status", "lightrag_delete_document"],
+        "includes": []
+    },
+
 
     "file": {
         "description": "File manipulation tools: read, write, patch (with fuzzy matching), and search (content + files)",
@@ -489,6 +497,8 @@ TOOLSETS = {
             "execute_code", "delegate_task",
             # Cronjob management
             "cronjob",
+            # LightRAG knowledge graph (gated on key + server reachable via check_fn)
+            "lightrag_query", "lightrag_ingest_text", "lightrag_status", "lightrag_delete_document",
             # Home Assistant smart home control (gated on HASS_TOKEN via check_fn)
             "ha_list_entities", "ha_get_state", "ha_list_services", "ha_call_service",
 

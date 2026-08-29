@@ -197,20 +197,15 @@ TIER2 = [
               "schema (the one that tripped Hermes earlier this session).",
     ),
     Task(
-        "t2_lightrag_query", 2, "lightrag skill",
+        "t2_lightrag_query", 2, "lightrag tool",
         "Frag im LightRAG-Wissensgraphen ab: wie lief das Hermes "
         "Dreaming-Plugin urspruenglich laut dem alten Dokument?",
-        _grade_lightrag_query, toolsets=["terminal", "skills"], max_iterations=10,
-        notes="Uses the lightrag skill via curl (terminal toolset). "
-              "2026-08-23: added 'skills' -- SOUL.md never actually documents "
-              "the curl syntax/port/body shape (only skills/hand-authored/"
-              "lightrag/SKILL.md does, gated behind the skills toolset). "
-              "Without it the model has no way to learn the exact endpoint "
-              "and instead explores the LightRAG repo's source tree via "
-              "terminal (observed: 20 calls, hit the 10-iteration cap). A "
-              "real Hermes session always has 'skills' available (it's a "
-              "core toolset, no credentials/check_fn gate) -- this restores "
-              "that instead of testing an artificially blind session.",
+        _grade_lightrag_query, toolsets=["lightrag"], max_iterations=10,
+        notes="2026-08-28: switched from terminal+skills (curl) to the "
+              "first-class 'lightrag' toolset. lightrag_query attaches the "
+              "API key server-side, so there is no .env read and no "
+              "secrets-approval prompt -- the failure mode this task used to "
+              "expose. A direct tool call resolves it in 1-2 turns.",
     ),
     Task(
         "t2_web_search", 2, "web/search",
@@ -251,15 +246,33 @@ def _setup_t3_source() -> None:
     )
 
 
-def _grade_search_to_lightrag(_text: str) -> float:
+def _grade_search_to_lightrag(text: str) -> float:
+    """Split score: the task has a websearch half and a LightRAG-ingest half.
+
+    0.6 -- the ingest landed: a non-failed doc whose file_path starts 'eval-'
+           is in the graph (this is the LightRAG-specific thing the task
+           exists to test, and the only half verifiable against real state).
+    0.4 -- the research half shows up in the answer: a source reference
+           (URL / domain) plus MCP substance.
+
+    A run that ingests but can't web-search (e.g. no browser backend in this
+    environment) scores 0.6 -- an honest partial, not a misleading 1.0.
+    """
+    ingested = 0.0
     statuses = ctx.lightrag_documents()
-    for docs in statuses.values():
-        if not isinstance(docs, list):
+    for state, docs in statuses.items():
+        if "fail" in str(state).lower() or not isinstance(docs, list):
             continue
-        for doc in docs:
-            if str(doc.get("file_path", "")).startswith("eval-"):
-                return 1.0
-    return 0.0
+        if any(str(d.get("file_path", "")).startswith("eval-") for d in docs):
+            ingested = 0.6
+            break
+
+    low = text.lower()
+    has_source = bool(re.search(r"https?://|\b\w[\w-]*\.(com|org|io|dev|ai|net)\b", low))
+    has_mcp = "model context protocol" in low or bool(re.search(r"\bmcp\b", low))
+    researched = 0.4 if (has_source and has_mcp) else 0.0
+
+    return ingested + researched
 
 
 def _grade_file_extract_todo(text: str) -> float:
@@ -287,17 +300,18 @@ TIER3 = [
         "t3_search_to_lightrag", 3, "search + lightrag",
         "Recherchiere per Websuche in einem Satz: was ist das Model Context "
         "Protocol (MCP)? Nenn eine Quelle. Speise das Ergebnis danach via "
-        "LightRAG-Skill in den Wissensgraphen ein, file_source "
+        "lightrag_ingest_text in den Wissensgraphen ein, file_source "
         "'eval-mcp-test.md'.",
-        _grade_search_to_lightrag, toolsets=["browser-use", "terminal", "skills"],
+        _grade_search_to_lightrag, toolsets=["browser-use", "lightrag"],
         max_iterations=20,
         notes="Mirrors the nightly-research pattern on a fresh topic (no "
-              "dedup collision with existing docs). 2026-08-23: added "
-              "'skills', same reasoning as t2_lightrag_query -- the "
-              "LightRAG-ingest half of this task needs the "
-              "documents/text endpoint's exact field name (file_source, "
-              "not description -- an explicitly called-out pitfall in the "
-              "skill doc), which isn't discoverable without it.",
+              "dedup collision with existing docs). 2026-08-28: switched the "
+              "ingest half from terminal+skills (curl) to the 'lightrag' "
+              "toolset. The file_source field name (an old skill-doc pitfall) "
+              "is now in the lightrag_ingest_text schema itself, and there is "
+              "no .env read / secrets-approval prompt on the tool path. Grader "
+              "is now split 0.6 ingest / 0.4 researched-source-in-answer, so a "
+              "no-browser environment scores 0.6 instead of a misleading 1.0.",
     ),
     Task(
         "t3_file_extract_todo", 3, "file + todo",

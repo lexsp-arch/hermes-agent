@@ -1092,6 +1092,15 @@ def memory_tool(
     if target is None:
         target = "memory"
 
+    # Same null-instead-of-omitted problem, one field over: ``action: null``
+    # used to fall through to the dispatch chain's else-branch and dead-end on
+    # "Unknown action 'None'". Observed live: a model that meant `remove` sent
+    # old_text without action and reissued the identical call 15 times over six
+    # minutes, because the error named no way forward. Normalize to None here
+    # and let the recoverable branch below handle it.
+    if isinstance(action, str):
+        action = action.strip().lower() or None
+
     if target not in {"memory", "user"}:
         return tool_error(f"Invalid target '{target}'. Use 'memory' or 'user'.", success=False)
 
@@ -1106,6 +1115,36 @@ def memory_tool(
         return json.dumps(result, ensure_ascii=False)
 
     # --- Single-op path ---------------------------------------------------
+    # No action and no operations: recoverable, in the same spirit as
+    # _missing_old_text_error -- name both shapes and echo back which fields
+    # DID arrive, so the model can reissue correctly instead of repeating the
+    # identical call. Bare "Unknown action 'None'" produced a 15-call loop.
+    if not action:
+        supplied = [
+            name
+            for name, value in (
+                ("target", target),
+                ("content", content),
+                ("old_text", old_text),
+                ("operations", operations),
+            )
+            if value
+        ]
+        return json.dumps(
+            {
+                "success": False,
+                "error": (
+                    "No 'action' was provided. Reissue with action set to one of "
+                    "add / replace / remove (single-op shape), or pass an "
+                    "'operations' list of {action, content?, old_text?} objects "
+                    "for a batch. Note: old_text identifies the entry to "
+                    "replace/remove; content is the new text."
+                ),
+                "fields_received": supplied or ["(none)"],
+            },
+            ensure_ascii=False,
+        )
+
     # Validate required params BEFORE the gate so an invalid write is rejected
     # immediately instead of being staged and only failing at approve time.
     if action == "add" and not content:

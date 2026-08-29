@@ -262,7 +262,14 @@ class TestMemoryStorePersistence:
         monkeypatch.setattr("tools.memory_tool.get_memory_dir", lambda: tmp_path)
         # Write file with duplicates
         mem_file = tmp_path / "MEMORY.md"
-        mem_file.write_text("duplicate entry\n§\nduplicate entry\n§\nunique entry")
+        # encoding="utf-8" is required, not cosmetic: write_text() defaults to
+        # the locale encoding, which is cp1252 on Windows. "§" would be written
+        # as 0xA7, _read_raw_checked would (correctly) reject the file as
+        # non-UTF-8, and the store would load zero entries — failing this test
+        # on Windows only while passing on UTF-8 locale platforms.
+        mem_file.write_text(
+            "duplicate entry\n§\nduplicate entry\n§\nunique entry", encoding="utf-8"
+        )
 
         store = MemoryStore()
         store.load_from_disk()
@@ -706,3 +713,52 @@ class TestBomToleranceInMemoryFiles:
         raw, read_ok = MemoryStore._read_raw_checked(path)
         assert read_ok is False
         assert raw == ""
+
+
+class TestMissingActionIsRecoverable:
+    """A call with no usable `action` must hand the model a way forward.
+
+    Observed live (session 20260826_202249, agent.log): a model that meant
+    `remove` sent old_text without an action, got the dead-end
+    "Unknown action 'None'", and reissued the identical call 15 times over
+    six minutes. Mirrors the existing _missing_old_text_error contract.
+    """
+
+    def test_none_action_names_both_shapes_and_echoes_fields(self, store):
+        result = json.loads(
+            memory_tool(action=None, target="memory", old_text="alpha", store=store)
+        )
+        assert result["success"] is False
+        # Must name the way out, not just what was wrong.
+        assert "add" in result["error"] and "operations" in result["error"]
+        # Must echo what did arrive, so the model can see its own mistake.
+        assert "old_text" in result["fields_received"]
+        assert "Unknown action" not in result["error"]
+
+    def test_empty_and_whitespace_action_take_the_same_path(self, store):
+        for bad in ("", "   ", None):
+            result = json.loads(
+                memory_tool(action=bad, target="memory", content="x", store=store)
+            )
+            assert result["success"] is False, bad
+            assert "fields_received" in result, bad
+
+    def test_action_is_case_and_whitespace_normalized(self, store):
+        result = json.loads(
+            memory_tool(action="  ADD  ", target="memory", content="Beta", store=store)
+        )
+        assert result["success"] is True
+        assert "Beta" in store._entries_for("memory")
+
+    def test_batch_path_still_wins_when_action_is_null(self, store):
+        """operations must keep working with action: null — the common shape."""
+        result = json.loads(
+            memory_tool(
+                action=None,
+                target="memory",
+                operations=[{"action": "add", "content": "Gamma"}],
+                store=store,
+            )
+        )
+        assert result["success"] is True
+        assert "Gamma" in store._entries_for("memory")
