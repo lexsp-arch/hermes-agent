@@ -36,10 +36,17 @@ Base URL is ``http://127.0.0.1:9623``; override with ``LIGHTRAG_URL``
 
 import json
 import logging
+import re
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Optional, Tuple
+
+# Data-quality gate in front of the only write path into the graph. Kept in its
+# own module so the rules (and the audit findings that motivated them) are
+# readable and testable without the HTTP plumbing around them.
+from tools import lightrag_quality as _q
 
 # get_env_value (not agent.secret_scope.get_secret) so a key set via
 # `hermes config set` — which lands in ~/.hermes/.env, NOT os.environ for a
@@ -236,37 +243,207 @@ def lightrag_query(
     )
 
 
-def lightrag_ingest_text(text: str, file_source: str) -> str:
-    """Feed raw text into the graph. Processing continues asynchronously."""
+def _delete_with_retry(doc_id: str, attempts: int = 3, delay: int = 5) -> bool:
+    """Delete one document, tolerating a transiently busy pipeline.
+
+    The freshly submitted ingest keeps the pipeline busy for a moment, and
+    LightRAG refuses deletes while it is. A short bounded retry covers that
+    without turning the tool call into a minute-long wait; a still-failing
+    delete is reported as ``superseded_pending`` rather than swallowed.
+    """
+    for i in range(attempts):
+        ok, _ = _request(
+            "DELETE",
+            "/documents/delete_document",
+            {"doc_ids": [doc_id], "delete_file": False},
+            timeout=_TIMEOUT_DELETE,
+        )
+        if ok:
+            return True
+        if i < attempts - 1:
+            time.sleep(delay)
+    return False
+
+
+def _request_ingest_with_retry(text: str, file_source: str,
+                               attempts: int = 5, delay: int = 6):
+    """POST the document, retrying only the transient "pipeline busy" 409.
+
+    LightRAG uses 409 for two very different things: a pipeline that is busy
+    clearing or deleting (retry, it clears in seconds) and a name that is
+    already taken (retrying is pointless -- the caller must delete first).
+    Retrying the second would burn 30 s to produce the same error.
+    """
+    last = None
+    for i in range(attempts):
+        ok, result = _request(
+            "POST",
+            "/documents/text",
+            {"text": text, "file_source": file_source},
+            timeout=_TIMEOUT_INGEST,
+        )
+        if ok:
+            return True, result
+        last = result
+        transient = "clearing or deleting" in str(result).lower()
+        if not transient or i == attempts - 1:
+            return False, result
+        time.sleep(delay)
+    return False, last
+
+
+def _live_documents() -> list:
+    """All documents currently in the graph (any status), or [] on failure."""
+    ok, data = _request("GET", "/documents", timeout=_TIMEOUT_STATUS)
+    if not ok or not isinstance(data, dict):
+        return []
+    out = []
+    for bucket in (data.get("statuses") or {}).values():
+        if isinstance(bucket, list):
+            out.extend(d for d in bucket if isinstance(d, dict))
+    return out
+
+
+def lightrag_ingest_text(
+    text: str,
+    file_source: str = "",
+    category: str = "",
+    trust: str = "",
+    topic: str = "",
+    source: str = "",
+    supersede: bool = True,
+) -> str:
+    """Feed text into the graph through the data-quality gate.
+
+    The gate (``tools/lightrag_quality``) rejects process noise, duplicates,
+    too-short notes and unsourced automation, prepends a provenance header, and
+    replaces older notes on the same category+topic instead of stacking a
+    contradiction next to them. See that module for why each rule exists.
+
+    ``category``/``trust``/``topic`` are preferred; a legacy ``file_source`` is
+    still accepted and its metadata inferred, so old callers keep working (with
+    weaker defaults, which the response points out).
+    """
     text = (text or "").strip()
     if not text:
         return tool_error("text must not be empty")
-    file_source = (file_source or "").strip()
-    if not file_source:
-        return tool_error("file_source is required (a short name for this text)")
 
-    ok, result = _request(
-        "POST",
-        "/documents/text",
-        {"text": text, "file_source": file_source},
-        timeout=_TIMEOUT_INGEST,
+    file_source = (file_source or "").strip()
+    parsed = _q.parse_source_path(file_source) if file_source else None
+
+    category = (category or (parsed or {}).get("category") or "sonstiges").strip()
+    if trust:
+        trust = trust.strip()
+    elif parsed:
+        trust = parsed["trust"]
+    else:
+        # Legacy callers named automated research by prefix; honour that rather
+        # than silently promoting unchecked research to a trusted entry.
+        trust = "auto" if file_source.startswith("auto-research") else "unbestaetigt"
+
+    if not topic:
+        if parsed:
+            topic = parsed["topic"]
+        elif file_source:
+            topic = re.sub(r"\.(md|txt)$", "", file_source)
+            topic = re.sub(r"^auto-research-?", "", topic)
+            topic = re.sub(r"\d{4}-\d{2}-\d{2}", "", topic).strip("-_ ") or "notiz"
+        else:
+            topic = " ".join(text.split()[:6])
+
+    base = Path(_server_env_candidates()[0]).parent if _server_env_candidates() else Path(".")
+
+    # Prune BEFORE the duplicate check, not after: an index entry whose document
+    # was deleted from the graph must not block a re-ingest of that content.
+    documents = _live_documents()
+    index = _q.prune_index(
+        _q.load_index(base), {d.get("file_path") for d in documents}
     )
+
+    try:
+        _q.check(text, category, trust, source, known_fingerprints=index)
+    except _q.GateError as exc:
+        return tool_error(
+            "Ingest abgelehnt (Datenqualitaets-Gate): {}".format(exc)
+        )
+
+    new_source = _q.build_source_path(category, trust, topic)
+    payload_text = _q.build_header(category, trust, source) + "\n\n" + text
+
+    # Deletion order is not cosmetic, both directions were measured on
+    # 2026-08-29:
+    #   * delete-then-ingest is destructive in general -- LightRAG answers 409
+    #     while a delete job runs, so the old document goes and the replacement
+    #     never lands (that is exactly what happened, content simply gone).
+    #   * but ingest-then-delete is impossible when the replacement carries the
+    #     SAME file_source (a correction on the same day): LightRAG refuses with
+    #     "Document storage already contains '<name>'. Delete the existing
+    #     record before re-inserting."
+    # So: only the document occupying the target name is deleted first, and the
+    # insert that follows is retried through the transient busy window. Every
+    # other superseded document is removed after the insert succeeded.
+    replaced, pending = [], []
+    to_replace = _q.superseded_doc_ids(documents, category, topic) if supersede else []
+    by_id = {d.get("id"): (d.get("file_path") or "") for d in documents}
+    blocking = [i for i in to_replace if by_id.get(i) == new_source]
+    trailing = [i for i in to_replace if i not in blocking]
+
+    for doc_id in blocking:
+        if _delete_with_retry(doc_id):
+            replaced.append(doc_id)
+        else:
+            return tool_error(
+                "Das vorhandene Dokument '{}' liess sich nicht loeschen "
+                "(Pipeline busy), und LightRAG nimmt denselben file_source "
+                "nicht zweimal an. Nichts wurde veraendert - spaeter erneut "
+                "versuchen.".format(new_source)
+            )
+
+    ok, result = _request_ingest_with_retry(payload_text, new_source)
     if not ok:
-        return tool_error(str(result))
+        return tool_error(
+            str(result)
+            + (
+                "  ACHTUNG: der vorherige Stand unter diesem Namen wurde bereits "
+                "geloescht. Inhalt erneut einspeisen."
+                if blocking
+                else ""
+            )
+        )
+
+    for doc_id in trailing:
+        if _delete_with_retry(doc_id):
+            replaced.append(doc_id)
+        else:
+            pending.append(doc_id)
+
+    index[_q.fingerprint(text)] = new_source
+    _q.save_index(base, index)
 
     status = result.get("status") if isinstance(result, dict) else None
-    return json.dumps(
-        {
-            "status": status or "accepted",
-            "file_source": file_source,
-            "note": (
-                "Accepted. Entity extraction and graph merge run in the "
-                "background; the content is not queryable immediately. Use "
-                "lightrag_status to check progress."
-            ),
-        },
-        ensure_ascii=False,
-    )
+    out = {
+        "status": status or "accepted",
+        "file_source": new_source,
+        "category": category,
+        "trust": trust,
+        "superseded": replaced,
+        **({"superseded_pending": pending,
+           "warning": ("Ersetzte Dokumente konnten nicht geloescht werden "
+                       "(Pipeline busy). Mit lightrag_delete_document "
+                       "nachholen, sonst stehen zwei Staende nebeneinander.")}
+           if pending else {}),
+        "note": (
+            "Accepted. Entity extraction and graph merge run in the "
+            "background; the content is not queryable immediately. Use "
+            "lightrag_status to check progress."
+        ),
+    }
+    if not parsed and not (category != "sonstiges" and trust):
+        out["hint"] = (
+            "Kategorie/Vertrauen wurden geraten. Beim naechsten Mal category= "
+            "und trust= explizit setzen, damit das Retrieval sie unterscheiden kann."
+        )
+    return json.dumps(out, ensure_ascii=False)
 
 
 def lightrag_status() -> str:
@@ -414,7 +591,11 @@ LIGHTRAG_INGEST_TEXT_SCHEMA = {
     "description": (
         "Feed raw text (a note, an insight, a decision) into the LightRAG graph. "
         "Entity extraction and graph merge run in the background, so the content "
-        "is not queryable immediately. No API key or curl needed."
+        "is not queryable immediately. No API key or curl needed. "
+        "A data-quality gate rejects process/test notes, texts under 120 chars, "
+        "duplicates, and trust='auto' without a source; it prepends a provenance "
+        "header and REPLACES an older note on the same category+topic instead of "
+        "adding a contradicting second one."
     ),
     "parameters": {
         "type": "object",
@@ -423,15 +604,53 @@ LIGHTRAG_INGEST_TEXT_SCHEMA = {
                 "type": "string",
                 "description": "The text content to ingest.",
             },
+            "category": {
+                "type": "string",
+                "enum": sorted(_q.CATEGORIES),
+                "description": (
+                    "Topic bucket, closed vocabulary: "
+                    + "; ".join(
+                        "{} = {}".format(k, v) for k, v in sorted(_q.CATEGORIES.items())
+                    )
+                ),
+            },
+            "trust": {
+                "type": "string",
+                "enum": sorted(_q.TRUST_LEVELS),
+                "description": (
+                    "How reliable this content is: "
+                    + "; ".join(
+                        "{} = {}".format(k, v)
+                        for k, v in sorted(_q.TRUST_LEVELS.items())
+                    )
+                    + ". Automated research is 'auto', never 'verifiziert'."
+                ),
+            },
+            "topic": {
+                "type": "string",
+                "description": (
+                    "Short subject line, e.g. 'LightRAG Bug-Status'. Same "
+                    "category+topic means a newer note REPLACES the older one, "
+                    "so keep it stable across updates on the same subject."
+                ),
+            },
+            "source": {
+                "type": "string",
+                "description": (
+                    "Where the content comes from (URL, issue, file). Required "
+                    "in substance for trust='auto'."
+                ),
+            },
             "file_source": {
                 "type": "string",
                 "description": (
-                    "A short source name for this text (e.g. 'session-notes.md'). "
-                    "Shown in status/listing output."
+                    "Legacy free-form name. Prefer category/trust/topic; the "
+                    "final path is generated as "
+                    "'<category>/<trust>/<date>-<topic>.md'."
                 ),
             },
         },
-        "required": ["text", "file_source"],
+        "required": ["text", "category", "trust", "topic"],
     },
 }
 
@@ -492,7 +711,12 @@ registry.register(
     toolset="lightrag",
     schema=LIGHTRAG_INGEST_TEXT_SCHEMA,
     handler=lambda args, **kw: lightrag_ingest_text(
-        args.get("text", ""), args.get("file_source", "")
+        args.get("text", ""),
+        file_source=args.get("file_source", ""),
+        category=args.get("category", ""),
+        trust=args.get("trust", ""),
+        topic=args.get("topic", ""),
+        source=args.get("source", ""),
     ),
     check_fn=check_lightrag_requirements,
     requires_env=["LIGHTRAG_API_KEY", "LIGHTRAG_URL"],

@@ -79,8 +79,11 @@ class TestValidation:
     def test_ingest_empty_text(self):
         assert json.loads(lr.lightrag_ingest_text("", "s.md"))["error"]
 
-    def test_ingest_missing_source(self):
-        assert json.loads(lr.lightrag_ingest_text("body", ""))["error"]
+    def test_ingest_rejects_stub_text(self):
+        # file_source is no longer required (the path is generated from
+        # category/trust/topic), but the quality gate rejects a 4-char body.
+        err = json.loads(lr.lightrag_ingest_text("body", ""))["error"]
+        assert "zu kurz" in err
 
     def test_delete_missing_id(self):
         assert json.loads(lr.lightrag_delete_document(""))["error"]
@@ -135,15 +138,142 @@ class TestQuery:
         assert seen["timeout"] == lr._TIMEOUT_QUERY
 
 
+GOOD_TEXT = (
+    "LightRAG Bug-Status 2026-08-25: Alle drei kritischen Bugs sind geschlossen, "
+    "#3679 und #3688 und #3681. Der Faiss-Workaround ist damit hinfaellig. "
+    "Quelle: github.com/HKUDS/LightRAG"
+)
+
+
+@pytest.fixture
+def isolated_index(monkeypatch):
+    """Keep the fingerprint index out of the real LightRAG directory."""
+    store = {}
+    monkeypatch.setattr(lr._q, "load_index", lambda base: dict(store))
+    monkeypatch.setattr(lr._q, "save_index", lambda base, data: store.update(data))
+    return store
+
+
 class TestIngest:
-    def test_success_shape(self, monkeypatch):
+    def test_success_shape(self, monkeypatch, isolated_index):
         monkeypatch.setattr(
             lr, "_request", lambda *a, **k: (True, {"status": "success"})
         )
-        out = json.loads(lr.lightrag_ingest_text("body", "note.md"))
+        out = json.loads(
+            lr.lightrag_ingest_text(
+                GOOD_TEXT, category="tooling", trust="auto",
+                topic="LightRAG Bug-Status", source="github.com/HKUDS/LightRAG",
+            )
+        )
         assert out["status"] == "success"
-        assert out["file_source"] == "note.md"
+        assert out["category"] == "tooling"
+        assert out["trust"] == "auto"
+        # Generated path carries the metadata LightRAG would otherwise drop.
+        assert out["file_source"].startswith("tooling__auto__")
+        assert out["file_source"].endswith("-lightrag-bug-status.md")
         assert "background" in out["note"]
+
+    def test_provenance_header_is_prepended(self, monkeypatch, isolated_index):
+        seen = {}
+
+        def fake_request(method, path, payload=None, timeout=None):
+            if path == "/documents/text":
+                seen["text"] = payload["text"]
+            return True, {"status": "success"}
+
+        monkeypatch.setattr(lr, "_request", fake_request)
+        lr.lightrag_ingest_text(
+            GOOD_TEXT, category="tooling", trust="auto",
+            topic="LightRAG Bug-Status", source="github.com/HKUDS/LightRAG",
+        )
+        # The header must be part of the chunk: its whole purpose is to reach
+        # the model in retrieved context.
+        assert seen["text"].startswith("[Kategorie: tooling | Vertrauen: auto")
+        assert GOOD_TEXT in seen["text"]
+
+    def test_gate_blocks_process_note(self, monkeypatch, isolated_index):
+        monkeypatch.setattr(
+            lr, "_request", lambda *a, **k: (True, {"status": "success"})
+        )
+        noise = (
+            "Hermes-Live-Test 2026-08-22: die MCP- und Skill-Verifikation nach dem "
+            "BOM-Fix war erfolgreich, alles laeuft wie erwartet und ohne Auffaelligkeiten."
+        )
+        err = json.loads(
+            lr.lightrag_ingest_text(
+                noise, category="hermes-betrieb", trust="verifiziert", topic="live-test"
+            )
+        )["error"]
+        assert "Prozess-" in err or "Testnotiz" in err
+
+    def test_gate_blocks_unsourced_automation(self, monkeypatch, isolated_index):
+        monkeypatch.setattr(
+            lr, "_request", lambda *a, **k: (True, {"status": "success"})
+        )
+        err = json.loads(
+            lr.lightrag_ingest_text(
+                "Qwen3.8-27B gilt als dominante Wahl fuer lokale Inferenz, mit sehr "
+                "vielen Downloads und Likes auf der Plattform, deutlich vor allen "
+                "anderen Modellen dieser Groessenklasse.",
+                category="modelle", trust="auto", topic="Qwen Modell-Landschaft",
+            )
+        )["error"]
+        assert "ohne Quellenangabe" in err
+
+    def test_same_name_predecessor_is_deleted_before_insert(
+        self, monkeypatch, isolated_index
+    ):
+        """LightRAG refuses a duplicate file_source, so the old one must go first."""
+        calls = []
+        existing = lr._q.build_source_path("tooling", "auto", "LightRAG Bug-Status")
+
+        def fake_request(method, path, payload=None, timeout=None):
+            calls.append((method, path))
+            if path == "/documents":
+                return True, {
+                    "statuses": {
+                        "processed": [{"id": "doc-old", "file_path": existing}]
+                    }
+                }
+            return True, {"status": "success"}
+
+        monkeypatch.setattr(lr, "_request", fake_request)
+        out = json.loads(
+            lr.lightrag_ingest_text(
+                GOOD_TEXT, category="tooling", trust="auto",
+                topic="LightRAG Bug-Status", source="github.com/HKUDS/LightRAG",
+            )
+        )
+        assert out["superseded"] == ["doc-old"]
+        ordered = [p for m, p in calls if p != "/documents"]
+        assert ordered.index("/documents/delete_document") < ordered.index(
+            "/documents/text"
+        )
+
+    def test_failed_insert_after_delete_is_reported_loudly(
+        self, monkeypatch, isolated_index
+    ):
+        existing = lr._q.build_source_path("tooling", "auto", "LightRAG Bug-Status")
+
+        def fake_request(method, path, payload=None, timeout=None):
+            if path == "/documents":
+                return True, {
+                    "statuses": {
+                        "processed": [{"id": "doc-old", "file_path": existing}]
+                    }
+                }
+            if path == "/documents/text":
+                return False, "LightRAG HTTP 500"
+            return True, {"status": "success"}
+
+        monkeypatch.setattr(lr, "_request", fake_request)
+        err = json.loads(
+            lr.lightrag_ingest_text(
+                GOOD_TEXT, category="tooling", trust="auto",
+                topic="LightRAG Bug-Status", source="github.com/HKUDS/LightRAG",
+            )
+        )["error"]
+        assert "bereits geloescht" in err
 
 
 class TestStatus:
